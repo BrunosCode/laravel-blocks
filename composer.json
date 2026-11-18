@@ -75,6 +75,22 @@
     },
     "config": {
         "sort-packages": true,
+        "secure-http": true,
+        "policy": {
+            "malware": {
+                "block": true,
+                "block-scope": "all",
+                "audit": "fail"
+            },
+            "advisories": {
+                "block": true,
+                "audit": "fail"
+            },
+            "abandoned": {
+                "audit": "fail"
+            },
+            "ignore-unreachable": false
+        },
         "allow-plugins": {
             "pestphp/pest-plugin": true,
             "phpstan/extension-installer": true
