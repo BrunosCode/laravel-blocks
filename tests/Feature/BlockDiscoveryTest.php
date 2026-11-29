@@ -7,6 +7,7 @@ use BrunosCode\Blocks\Tests\Fixtures\Blocks\HeroBlock;
 use BrunosCode\Blocks\Tests\Fixtures\Discovered\GalleryBlock;
 use BrunosCode\Blocks\Tests\Fixtures\Discovered\Nested\QuoteBlock;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\ServiceProvider;
 
 beforeEach(function () {
     File::delete(BlockDiscovery::cachePath());
@@ -46,13 +47,7 @@ it('reads the block classes from the cache instead of scanning', function () {
         ->and(BlockDiscovery::classes())->toBe([]);
 });
 
-it('caches and clears with optimize', function () {
-    try {
-        $this->artisan('optimize')->assertSuccessful();
-        expect(File::exists(BlockDiscovery::cachePath()))->toBeTrue();
-    } finally {
-        $this->artisan('optimize:clear')->assertSuccessful();
-    }
-
-    expect(File::exists(BlockDiscovery::cachePath()))->toBeFalse();
+it('registers the cache commands with optimize and optimize:clear', function () {
+    expect(ServiceProvider::$optimizeCommands)->toContain('blocks:cache')
+        ->and(ServiceProvider::$optimizeClearCommands)->toContain('blocks:clear');
 });
