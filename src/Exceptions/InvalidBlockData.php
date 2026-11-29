@@ -76,6 +76,11 @@ final class InvalidBlockData extends InvalidArgumentException
         return new self("The block model [{$class}] set in config('blocks.model') must extend BrunosCode\\Blocks\\Models\\Block.");
     }
 
+    public static function invalidRelation(string $class, string $property, string $reason): self
+    {
+        return new self("#[FromRelation] property [{$class}::\${$property}] is invalid: {$reason}.");
+    }
+
     public static function unsupportedValue(string $given): self
     {
         return new self("Block data must be an array, a BlockData or an UnknownBlock, [{$given}] given.");

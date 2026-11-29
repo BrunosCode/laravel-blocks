@@ -4,9 +4,11 @@ namespace BrunosCode\Blocks\Models;
 
 use BrunosCode\Blocks\BlockData;
 use BrunosCode\Blocks\Casts\BlockDataCast;
+use BrunosCode\Blocks\Models\Concerns\HasBlockRelations;
 use BrunosCode\Blocks\Models\Concerns\HasBlockTranslations;
 use BrunosCode\Blocks\Models\Concerns\SortsBlocks;
 use BrunosCode\Blocks\UnknownBlock;
+use Illuminate\Database\Eloquent\Attributes\CollectedBy;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
@@ -19,8 +21,10 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  * @property int $sort_order
  * @property-read Collection<int, BlockTranslation> $blockTranslations
  */
+#[CollectedBy(BlockCollection::class)]
 class Block extends Model
 {
+    use HasBlockRelations;
     use HasBlockTranslations;
     use SortsBlocks;
 

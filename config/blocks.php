@@ -34,6 +34,18 @@ return [
      */
     'validate_on_save' => true,
 
+    'relations' => [
+
+        /*
+         * Throw when a #[FromRelation] property is read but was not loaded
+         * with withBlockRelations() or loadBlockRelations(), to catch N+1
+         * queries early. When null: everywhere but production, where the
+         * property reads as null or as an empty collection.
+         */
+        'throw_when_not_loaded' => null,
+
+    ],
+
     'translations' => [
 
         /*
