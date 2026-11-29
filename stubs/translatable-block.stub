@@ -1,0 +1,16 @@
+<?php
+
+namespace {{ namespace }};
+
+use BrunosCode\Blocks\Attributes\Block;
+use BrunosCode\Blocks\Attributes\Translatable;
+use BrunosCode\Blocks\TranslatableBlockData;
+
+#[Block('{{ key }}', label: '{{ label }}')]
+final class {{ class }} extends TranslatableBlockData
+{
+    public function __construct(
+        #[Translatable]
+        public string $title,
+    ) {}
+}

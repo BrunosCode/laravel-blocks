@@ -122,13 +122,30 @@ final class HeroBlock extends TranslatableBlockData
 
 Everything laravel-data supports works here: typed properties, enums, validation attributes, nested `Data` objects and collections of them (rows of a table, items of a list). `label`, `icon` and `category` are metadata for admin panels and builders; the core only stores and exposes them.
 
-Register the classes in `config/blocks.php`:
+Create one with:
+
+```bash
+php artisan make:block Hero                 # App\Blocks\HeroBlock, key "hero"
+php artisan make:block Hero --translatable  # extends TranslatableBlockData
+```
+
+Classes in `app/Blocks` are registered automatically: every non-abstract `BlockData` with a `#[Block]` attribute, subfolders included. Other folders can be added to `blocks.discover` (namespace => directory), and single classes to `blocks.blocks`:
 
 ```php
 'blocks' => [
-    App\Blocks\SpacerBlock::class,
-    App\Blocks\HeroBlock::class,
+    Vendor\Package\Blocks\MapBlock::class,
 ],
+
+'discover' => [
+    'App\\Blocks' => app_path('Blocks'),
+],
+```
+
+In production, cache the discovered classes so the folders are not scanned on every request. `php artisan optimize` and `optimize:clear` do it for you:
+
+```bash
+php artisan blocks:cache   # writes bootstrap/cache/blocks.php
+php artisan blocks:clear
 ```
 
 ## Storing and reading blocks
@@ -262,7 +279,7 @@ You can still validate input yourself, for example in a form request: `HeroBlock
 
 ## Registry and facade
 
-The `Blocks` facade wraps the registry built from `blocks.blocks`:
+The `Blocks` facade wraps the registry built from `blocks.blocks` and the discovered classes:
 
 ```php
 use BrunosCode\Blocks\Facades\Blocks;
@@ -293,8 +310,11 @@ return [
     // Block model used by HasBlocks; must extend BrunosCode\Blocks\Models\Block.
     'model' => BrunosCode\Blocks\Models\Block::class,
 
-    // Block classes to register.
+    // Block classes to register by hand.
     'blocks' => [],
+
+    // Directories scanned for block classes, as namespace => directory.
+    'discover' => ['App\\Blocks' => app_path('Blocks')],
 
     // Validate block data with its laravel-data rules before saving.
     'validate_on_save' => true,
@@ -318,11 +338,11 @@ The core is the first of three packages:
 
 | Package | Status |
 |---|---|
-| `brunoscode/laravel-blocks` (this one) | In progress: cast, registry, per-locale translations, validation on save and `HasBlocks` done |
+| `brunoscode/laravel-blocks` (this one) | In progress: cast, registry, per-locale translations, validation on save, `HasBlocks` and class discovery done |
 | `brunoscode/filament-blocks` | Planned: Filament forms generated from block classes |
 | `brunoscode/laravel-block-builder` | Planned: live preview and visual builder for Blade, Livewire and Inertia |
 
-Next in the core: class discovery with `blocks:cache`, `make:block`, relation-backed properties (`#[FromRelation]`), eager loading per type, and schema versioning with `version()` / `migrate()`.
+Next in the core: relation-backed properties (`#[FromRelation]`), eager loading per type, and schema versioning with `version()` / `migrate()`.
 
 ## Testing
 

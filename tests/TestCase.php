@@ -32,6 +32,7 @@ class TestCase extends Orchestra
         $app['config']->set('blocks.translations.enabled', true);
         $app['config']->set('blocks.locales', ['it', 'en', 'de']);
         $app['config']->set('blocks.fallback_locale', 'it');
+        $app['config']->set('blocks.discover', []);
         $app['config']->set('blocks.blocks', [
             HeroBlock::class,
             TableBlock::class,
