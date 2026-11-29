@@ -1,0 +1,320 @@
+# Laravel Blocks
+
+> Typed, validated content blocks for Laravel: one [laravel-data](https://spatie.be/docs/laravel-data) class per block type, stored as flat JSON.
+
+[![GitHub Tests Action Status](https://img.shields.io/github/actions/workflow/status/BrunosCode/laravel-blocks/run-tests.yml?branch=main&label=tests&style=flat-square)](https://github.com/BrunosCode/laravel-blocks/actions?query=workflow%3Arun-tests+branch%3Amain)
+[![License](https://img.shields.io/badge/license-MIT-blue.svg?style=flat-square)](LICENSE.md)
+
+> [!WARNING]
+> Early development (`0.x`, not on Packagist yet). The API described here is the core prototype and may change before `1.0`.
+
+Page builders usually store blocks either as one wide table with a column for every possible field, or as untyped JSON validated only by the admin form. This package gives every block type its own class: the class defines the shape of the block, its validation rules and its casts, and the `data` column is read back as an instance of that class, picked from the `type` column.
+
+```
+blocks
+┌────┬────────────────┬───────┬──────────────────────────────────────┐
+│ id │ blockable      │ type  │ data (json)                          │
+├────┼────────────────┼───────┼──────────────────────────────────────┤
+│  1 │ Page #3        │ hero  │ {"link": "/contatti", …}             │──▶ HeroBlock
+│  2 │ Page #3        │ table │ {}                                   │──▶ TableBlock
+└────┴────────────────┴───────┴──────────────────────────────────────┘
+
+block_translations (optional)
+┌──────────┬────────┬──────────────────────────────────────┐
+│ block_id │ locale │ data (json)                          │
+├──────────┼────────┼──────────────────────────────────────┤
+│        1 │ it     │ {"title": "Benvenuti", …}            │
+│        1 │ en     │ {"title": "Welcome"}                 │
+└──────────┴────────┴──────────────────────────────────────┘
+```
+
+The core depends only on Laravel and laravel-data. It does not know about Filament, Inertia or any frontend: forms, rendering and the data sent to the browser stay in your app.
+
+## Table of Contents
+
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [Defining a block](#defining-a-block)
+- [Storing and reading blocks](#storing-and-reading-blocks)
+- [Translations](#translations)
+- [Validation](#validation)
+- [Registry and facade](#registry-and-facade)
+- [Unknown block types](#unknown-block-types)
+- [Configuration](#configuration)
+- [Roadmap](#roadmap)
+- [Testing](#testing)
+- [License](#license)
+
+## Requirements
+
+| Laravel | PHP | laravel-data |
+|---------|-----|--------------|
+| 13.x | 8.3, 8.4, 8.5 | ^4.23 |
+| 12.x | 8.3, 8.4, 8.5 | ^4.23 |
+
+## Installation
+
+```bash
+composer require brunoscode/laravel-blocks
+```
+
+Publish the config file and the migration, then migrate:
+
+```bash
+php artisan vendor:publish --tag="blocks-config"
+php artisan vendor:publish --tag="blocks-migrations"
+php artisan migrate
+```
+
+Or do all of it in one go with `php artisan blocks:install`.
+
+The migration creates a `blocks` table with a `blockable` morph, an indexed `type` string, a nullable `data` JSON column, `sort_order` and timestamps.
+
+For a multilingual site, install the translations as well (see [Translations](#translations)):
+
+```bash
+php artisan blocks:install-translations
+```
+
+## Defining a block
+
+A block is a laravel-data class that extends `BlockData` and carries the `#[Block]` attribute. The attribute key is the value stored in the `type` column.
+
+```php
+namespace App\Blocks;
+
+use BrunosCode\Blocks\Attributes\Block;
+use BrunosCode\Blocks\BlockData;
+
+#[Block('spacer', label: 'Spacer')]
+final class SpacerBlock extends BlockData
+{
+    public function __construct(
+        public int $height = 40,
+    ) {}
+}
+```
+
+A block with translated text extends `TranslatableBlockData` instead and marks the translated properties with `#[Translatable]` (see [Translations](#translations)):
+
+```php
+namespace App\Blocks;
+
+use BrunosCode\Blocks\Attributes\Block;
+use BrunosCode\Blocks\Attributes\Translatable;
+use BrunosCode\Blocks\TranslatableBlockData;
+use Spatie\LaravelData\Attributes\Validation\Max;
+
+#[Block('hero', label: 'Hero', icon: 'heroicon-o-photo', category: 'Layout')]
+final class HeroBlock extends TranslatableBlockData
+{
+    public function __construct(
+        #[Translatable, Max(255)]
+        public string $title,
+        #[Translatable]
+        public ?string $subtitle = null,
+        #[Max(255)]
+        public ?string $link = null,
+        public TextVariant $text_variant = TextVariant::Light,
+    ) {}
+}
+```
+
+Everything laravel-data supports works here: typed properties, enums, validation attributes, nested `Data` objects and collections of them (rows of a table, items of a list). `label`, `icon` and `category` are metadata for admin panels and builders; the core only stores and exposes them.
+
+Register the classes in `config/blocks.php`:
+
+```php
+'blocks' => [
+    App\Blocks\SpacerBlock::class,
+    App\Blocks\HeroBlock::class,
+],
+```
+
+## Storing and reading blocks
+
+`BrunosCode\Blocks\Models\Block` casts `data` with `BlockDataCast`. You can assign either a `BlockData` object or a plain array:
+
+```php
+use BrunosCode\Blocks\Models\Block;
+
+// From an object: the `type` column is filled from the class.
+// blocks() is a morphMany(Block::class, 'blockable') defined on your model.
+$page->blocks()->create([
+    'data' => new SpacerBlock(height: 80),
+]);
+
+// From an array: set `type` first, so the cast knows which class to use.
+Block::create([
+    'blockable_type' => Page::class,
+    'blockable_id' => $page->id,
+    'type' => 'spacer',
+    'data' => ['height' => 80],
+]);
+
+$block->data;         // SpacerBlock instance
+$block->data->height; // 80
+```
+
+The JSON is stored flat, without laravel-data's `{type, data}` envelope, because the type already has its own column:
+
+```json
+{"height": 80}
+```
+
+Things to know:
+
+- Assigning a `BlockData` whose key does not match an already set `type` throws `InvalidBlockData`.
+- Assigning an array when `type` is empty or unknown throws `InvalidBlockData`. With mass assignment, put `type` before `data`.
+- The cast compares stored JSON by content, so a database that reformats JSON (MySQL reorders keys) does not mark blocks as dirty.
+- `Block::query()->ofType('hero', 'table')` filters by type; `$block->blockable` returns the owner.
+
+To add relations or media, extend the model in your app:
+
+```php
+class Block extends \BrunosCode\Blocks\Models\Block implements HasMedia
+{
+    use InteractsWithMedia;
+
+    public function wines(): BelongsToMany
+    {
+        return $this->belongsToMany(Wine::class);
+    }
+}
+```
+
+## Translations
+
+Translations are opt-in twice: per project and per block type.
+
+**Per project.** `blocks:install` does not create any translation table. A multilingual project runs:
+
+```bash
+php artisan blocks:install-translations
+```
+
+It publishes the `block_translations` migration (one row per block and locale, unique on `block_id` + `locale`, deleted with the block) and sets `translations.enabled` to `true` in `config/blocks.php`. Registering a `TranslatableBlockData` while translations are not enabled throws `InvalidBlockData`.
+
+**Per block type.** Only classes that extend `TranslatableBlockData` use the table. Their `#[Translatable]` properties are stored in `block_translations` for each locale; every other property stays in `blocks.data`, once for all locales. Properties keep plain types (`string`, `?string`), so laravel-data validates them as usual, one locale at a time. A nested `Data` or a collection marked `#[Translatable]` is translated as a whole.
+
+### Reading
+
+`$block->data` is built in the block locale: the app locale, unless you call `setBlockLocale()`. Each translated field falls back to the fallback locale when it is missing in the requested one.
+
+```php
+// Loads only the 'en' and fallback translations: 2 queries for any number of blocks.
+$blocks = $page->blocks()->withTranslations('en')->get();
+
+$blocks->first()->data->title;           // 'Welcome', or the fallback value
+$blocks->first()->dataFor('de')->title;  // another locale, loaded on demand
+
+Block::query()->withTranslations()->get(); // every locale, e.g. for an admin form
+```
+
+### Writing
+
+```php
+// Written in the block locale: shared fields to `data`, translated fields to that locale.
+$block = $page->blocks()->create([
+    'type' => 'hero',
+    'data' => ['title' => 'Benvenuti', 'link' => '/contatti'],
+]);
+
+// Another locale: an array is merged into the existing translation.
+$block->putTranslation('en', ['title' => 'Welcome'])->save();
+
+// Editing in a locale writes only the fields that changed in it.
+$block->setBlockLocale('en');
+$block->data = HeroBlock::from([...$block->data->toArray(), 'subtitle' => 'Valpolicella wines']);
+$block->save();
+```
+
+Reading a block in a locale and saving it does not copy fallback values into that locale. `putTranslation()` refuses fields that are not `#[Translatable]` and locales outside `blocks.locales`.
+
+The method names (`blockTranslations()`, `setBlockLocale()`, `putTranslation()`, `dataFor()`) do not clash with spatie/laravel-translatable, so an app model can extend `Block` while it still uses `HasTranslations` during a migration.
+
+## Validation
+
+Validate anything that comes from outside (seeders, imports, APIs) with laravel-data's usual methods:
+
+```php
+$hero = HeroBlock::validateAndCreate($request->input('data'));
+```
+
+> [!NOTE]
+> The cast builds objects with `from()`, which does not validate. Validation on save is planned for the next milestone; until then, validate before assigning.
+
+## Registry and facade
+
+The `Blocks` facade wraps the registry built from `blocks.blocks`:
+
+```php
+use BrunosCode\Blocks\Facades\Blocks;
+
+Blocks::register(GalleryBlock::class);   // register at runtime
+Blocks::all();                           // ['hero' => HeroBlock::class, …]
+Blocks::classFor('hero');                // HeroBlock::class, or null
+Blocks::keyFor(HeroBlock::class);        // 'hero'
+Blocks::metadataFor(HeroBlock::class);   // the #[Block] attribute instance
+```
+
+Registering a class that does not extend `BlockData`, has no `#[Block]` attribute, or reuses a key throws `InvalidBlockData`.
+
+## Unknown block types
+
+If a record has a `type` with no registered class (an old record, a removed class), `data` returns an `UnknownBlock` that keeps the raw payload, and a warning is logged. Pages keep rendering, nothing is lost, and saving the model writes the payload back unchanged.
+
+```php
+$block->data;          // UnknownBlock
+$block->data->type;    // 'old_banner'
+$block->data->payload; // the raw array
+```
+
+## Configuration
+
+```php
+return [
+    // Model used for blocks. Reserved: not read by the package yet.
+    'model' => BrunosCode\Blocks\Models\Block::class,
+
+    // Block classes to register.
+    'blocks' => [],
+
+    // Set to true by `blocks:install-translations`.
+    'translations' => [
+        'enabled' => false,
+    ],
+
+    // Locales accepted by putTranslation(); null = app locale + fallback locale.
+    'locales' => null,
+
+    // Locale used when a translated field is missing; null = app.fallback_locale.
+    'fallback_locale' => null,
+];
+```
+
+## Roadmap
+
+The core is the first of three packages:
+
+| Package | Status |
+|---|---|
+| `brunoscode/laravel-blocks` (this one) | In progress: cast, registry and per-locale translations done |
+| `brunoscode/filament-blocks` | Planned: Filament forms generated from block classes |
+| `brunoscode/laravel-block-builder` | Planned: live preview and visual builder for Blade, Livewire and Inertia |
+
+Next in the core: validation on save, a `HasBlocks` trait with automatic `sort_order`, class discovery with `blocks:cache`, `make:block`, relation-backed properties (`#[FromRelation]`), eager loading per type, and schema versioning with `version()` / `migrate()`.
+
+## Testing
+
+```bash
+composer test     # Pest
+composer analyse  # Larastan, level 5
+composer format   # Pint
+```
+
+CI runs the suite on PHP 8.3 / 8.4 / 8.5 × Laravel 12 / 13 × lowest and stable dependencies.
+
+## License
+
+The MIT License (MIT). See [LICENSE.md](LICENSE.md) for more information.
