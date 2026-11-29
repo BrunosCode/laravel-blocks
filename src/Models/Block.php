@@ -5,6 +5,7 @@ namespace BrunosCode\Blocks\Models;
 use BrunosCode\Blocks\BlockData;
 use BrunosCode\Blocks\Casts\BlockDataCast;
 use BrunosCode\Blocks\Models\Concerns\HasBlockTranslations;
+use BrunosCode\Blocks\Models\Concerns\SortsBlocks;
 use BrunosCode\Blocks\UnknownBlock;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -21,6 +22,7 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
 class Block extends Model
 {
     use HasBlockTranslations;
+    use SortsBlocks;
 
     protected $table = 'blocks';
 

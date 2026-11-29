@@ -133,13 +133,23 @@ Register the classes in `config/blocks.php`:
 
 ## Storing and reading blocks
 
+Models that own blocks use the `HasBlocks` trait, which adds a `blocks()` relation ordered by `sort_order`:
+
+```php
+use BrunosCode\Blocks\Concerns\HasBlocks;
+
+class Page extends Model
+{
+    use HasBlocks;
+}
+```
+
 `BrunosCode\Blocks\Models\Block` casts `data` with `BlockDataCast`. You can assign either a `BlockData` object or a plain array:
 
 ```php
 use BrunosCode\Blocks\Models\Block;
 
 // From an object: the `type` column is filled from the class.
-// blocks() is a morphMany(Block::class, 'blockable') defined on your model.
 $page->blocks()->create([
     'data' => new SpacerBlock(height: 80),
 ]);
@@ -167,9 +177,10 @@ Things to know:
 - Assigning a `BlockData` whose key does not match an already set `type` throws `InvalidBlockData`.
 - Assigning an array when `type` is empty or unknown throws `InvalidBlockData`. With mass assignment, put `type` before `data`.
 - The cast compares stored JSON by content, so a database that reformats JSON (MySQL reorders keys) does not mark blocks as dirty.
+- A new block without a `sort_order` goes after the last block of the same owner; an explicit `sort_order`, 0 included, is kept.
 - `Block::query()->ofType('hero', 'table')` filters by type; `$block->blockable` returns the owner.
 
-To add relations or media, extend the model in your app:
+To add relations or media, extend the model in your app and point `blocks.model` to it, so `HasBlocks` and the translations use it:
 
 ```php
 class Block extends \BrunosCode\Blocks\Models\Block implements HasMedia
@@ -279,7 +290,7 @@ $block->data->payload; // the raw array
 
 ```php
 return [
-    // Model used for blocks. Reserved: not read by the package yet.
+    // Block model used by HasBlocks; must extend BrunosCode\Blocks\Models\Block.
     'model' => BrunosCode\Blocks\Models\Block::class,
 
     // Block classes to register.
@@ -307,11 +318,11 @@ The core is the first of three packages:
 
 | Package | Status |
 |---|---|
-| `brunoscode/laravel-blocks` (this one) | In progress: cast, registry, per-locale translations and validation on save done |
+| `brunoscode/laravel-blocks` (this one) | In progress: cast, registry, per-locale translations, validation on save and `HasBlocks` done |
 | `brunoscode/filament-blocks` | Planned: Filament forms generated from block classes |
 | `brunoscode/laravel-block-builder` | Planned: live preview and visual builder for Blade, Livewire and Inertia |
 
-Next in the core: a `HasBlocks` trait with automatic `sort_order`, class discovery with `blocks:cache`, `make:block`, relation-backed properties (`#[FromRelation]`), eager loading per type, and schema versioning with `version()` / `migrate()`.
+Next in the core: class discovery with `blocks:cache`, `make:block`, relation-backed properties (`#[FromRelation]`), eager loading per type, and schema versioning with `version()` / `migrate()`.
 
 ## Testing
 

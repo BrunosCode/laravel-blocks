@@ -71,6 +71,11 @@ final class InvalidBlockData extends InvalidArgumentException
         return new self("Model [{$model}] must extend BrunosCode\\Blocks\\Models\\Block to store the translatable block [{$class}].");
     }
 
+    public static function invalidModel(string $class): self
+    {
+        return new self("The block model [{$class}] set in config('blocks.model') must extend BrunosCode\\Blocks\\Models\\Block.");
+    }
+
     public static function unsupportedValue(string $given): self
     {
         return new self("Block data must be an array, a BlockData or an UnknownBlock, [{$given}] given.");

@@ -6,6 +6,8 @@ use BrunosCode\Blocks\BlocksServiceProvider;
 use BrunosCode\Blocks\Tests\Fixtures\Blocks\HeroBlock;
 use BrunosCode\Blocks\Tests\Fixtures\Blocks\SpacerBlock;
 use BrunosCode\Blocks\Tests\Fixtures\Blocks\TableBlock;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
 use Orchestra\Testbench\TestCase as Orchestra;
 use Spatie\LaravelData\LaravelDataServiceProvider;
 
@@ -43,5 +45,11 @@ class TestCase extends Orchestra
             $migration = include __DIR__."/../database/migrations/{$name}.php.stub";
             $migration->up();
         }
+
+        Schema::create('pages', function (Blueprint $table) {
+            $table->id();
+            $table->string('title');
+            $table->timestamps();
+        });
     }
 }

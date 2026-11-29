@@ -2,6 +2,7 @@
 
 namespace BrunosCode\Blocks\Models;
 
+use BrunosCode\Blocks\Support\BlockModel;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -34,6 +35,6 @@ class BlockTranslation extends Model
      */
     public function block(): BelongsTo
     {
-        return $this->belongsTo(Block::class);
+        return $this->belongsTo(BlockModel::className());
     }
 }

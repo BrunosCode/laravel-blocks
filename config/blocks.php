@@ -3,8 +3,9 @@
 return [
 
     /*
-     * The Eloquent model used for blocks. Extend BrunosCode\Blocks\Models\Block
-     * in your app to add relations (media, categories, …) and point this to it.
+     * The Eloquent model used for blocks, e.g. by the HasBlocks trait. Extend
+     * BrunosCode\Blocks\Models\Block in your app to add relations (media,
+     * categories, …) and point this to it.
      */
     'model' => BrunosCode\Blocks\Models\Block::class,
 
