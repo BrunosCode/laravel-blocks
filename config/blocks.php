@@ -16,6 +16,17 @@ return [
         // App\Blocks\HeroBlock::class,
     ],
 
+    'translations' => [
+
+        /*
+         * Turned on by `php artisan blocks:install-translations`, which also
+         * publishes the block_translations migration. Block classes that
+         * extend TranslatableBlockData can be registered only when true.
+         */
+        'enabled' => false,
+
+    ],
+
     /*
      * Locales accepted by #[Translatable] fields. When null, the app locale
      * and the app fallback locale are used.
@@ -23,8 +34,8 @@ return [
     'locales' => null,
 
     /*
-     * Locale that must be present when a required translatable field is given
-     * as an array. When null, config('app.fallback_locale') is used.
+     * Locale used for a translatable field that has no value in the requested
+     * locale. When null, config('app.fallback_locale') is used.
      */
     'fallback_locale' => null,
 

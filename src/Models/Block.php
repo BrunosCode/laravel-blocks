@@ -4,8 +4,10 @@ namespace BrunosCode\Blocks\Models;
 
 use BrunosCode\Blocks\BlockData;
 use BrunosCode\Blocks\Casts\BlockDataCast;
+use BrunosCode\Blocks\Models\Concerns\HasBlockTranslations;
 use BrunosCode\Blocks\UnknownBlock;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 
@@ -14,9 +16,12 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  * @property string $type
  * @property BlockData|UnknownBlock|null $data
  * @property int $sort_order
+ * @property-read Collection<int, BlockTranslation> $blockTranslations
  */
 class Block extends Model
 {
+    use HasBlockTranslations;
+
     protected $table = 'blocks';
 
     protected $guarded = ['id'];
