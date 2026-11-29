@@ -16,6 +16,13 @@ return [
         // App\Blocks\HeroBlock::class,
     ],
 
+    /*
+     * Validate block data with its laravel-data rules before saving: arrays
+     * assigned to `data` go through validateAndCreate(), and the complete
+     * block (shared fields plus each changed locale) is validated on save.
+     */
+    'validate_on_save' => true,
+
     'translations' => [
 
         /*

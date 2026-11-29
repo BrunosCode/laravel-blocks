@@ -117,7 +117,9 @@ final class BlockDataCast implements CastsAttributes, ComparesCastableAttributes
                 $value = [...$translatable->translatedBlockPayload($translatable->getBlockLocale(), $class::translatableFields()), ...$value];
             }
 
-            return [$key => $this->store($model, $class::from($value))];
+            $block = config('blocks.validate_on_save', true) ? $class::validateAndCreate($value) : $class::from($value);
+
+            return [$key => $this->store($model, $block)];
         }
 
         throw InvalidBlockData::unsupportedValue(get_debug_type($value));

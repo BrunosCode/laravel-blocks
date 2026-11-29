@@ -235,14 +235,19 @@ The method names (`blockTranslations()`, `setBlockLocale()`, `putTranslation()`,
 
 ## Validation
 
-Validate anything that comes from outside (seeders, imports, APIs) with laravel-data's usual methods:
+Blocks are validated with their laravel-data rules before they reach the database (`blocks.validate_on_save`, on by default):
+
+- an array assigned to `data` goes through `validateAndCreate()`, so a missing or invalid field throws a `ValidationException` right away;
+- on save, the complete block is validated: the shared fields with the block locale when `data` changed, and with every locale that has unsaved translations (each merged with the fallback locale). A failure throws before anything is written.
+
+Saving a block whose data and translations did not change validates nothing and runs no extra query.
 
 ```php
-$hero = HeroBlock::validateAndCreate($request->input('data'));
+$block->putTranslation('en', ['title' => str_repeat('a', 300)]);
+$block->save(); // ValidationException: title must not be greater than 255 characters
 ```
 
-> [!NOTE]
-> The cast builds objects with `from()`, which does not validate. Validation on save is planned for the next milestone; until then, validate before assigning.
+You can still validate input yourself, for example in a form request: `HeroBlock::validateAndCreate($request->input('data'))`.
 
 ## Registry and facade
 
@@ -280,6 +285,9 @@ return [
     // Block classes to register.
     'blocks' => [],
 
+    // Validate block data with its laravel-data rules before saving.
+    'validate_on_save' => true,
+
     // Set to true by `blocks:install-translations`.
     'translations' => [
         'enabled' => false,
@@ -299,11 +307,11 @@ The core is the first of three packages:
 
 | Package | Status |
 |---|---|
-| `brunoscode/laravel-blocks` (this one) | In progress: cast, registry and per-locale translations done |
+| `brunoscode/laravel-blocks` (this one) | In progress: cast, registry, per-locale translations and validation on save done |
 | `brunoscode/filament-blocks` | Planned: Filament forms generated from block classes |
 | `brunoscode/laravel-block-builder` | Planned: live preview and visual builder for Blade, Livewire and Inertia |
 
-Next in the core: validation on save, a `HasBlocks` trait with automatic `sort_order`, class discovery with `blocks:cache`, `make:block`, relation-backed properties (`#[FromRelation]`), eager loading per type, and schema versioning with `version()` / `migrate()`.
+Next in the core: a `HasBlocks` trait with automatic `sort_order`, class discovery with `blocks:cache`, `make:block`, relation-backed properties (`#[FromRelation]`), eager loading per type, and schema versioning with `version()` / `migrate()`.
 
 ## Testing
 

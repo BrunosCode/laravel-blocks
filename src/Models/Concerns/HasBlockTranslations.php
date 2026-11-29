@@ -13,6 +13,7 @@ use BrunosCode\Blocks\UnknownBlock;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Reads and writes the translated fields of blocks whose class extends
@@ -50,6 +51,10 @@ trait HasBlockTranslations
 
     public static function bootHasBlockTranslations(): void
     {
+        static::saving(function (self $block): void {
+            $block->validateBlockData();
+        });
+
         static::saved(function (self $block): void {
             $block->persistPendingBlockTranslations();
         });
@@ -222,6 +227,49 @@ trait HasBlockTranslations
 
         $this->pendingBlockTranslations[$locale] = [...$this->pendingBlockTranslations[$locale] ?? [], ...$changed];
         $this->blockTranslationSnapshots[$locale] = [...$snapshot ?? [], ...$changed];
+    }
+
+    /**
+     * Validates the block as it will be stored: the shared fields with the
+     * block locale when `data` changed, and with every locale that has
+     * unsaved translations.
+     *
+     * @throws ValidationException
+     */
+    protected function validateBlockData(): void
+    {
+        if (! config('blocks.validate_on_save', true)) {
+            return;
+        }
+
+        // Serializes a cached `data` object, which also queues its translated fields.
+        $attributes = $this->getAttributes();
+        $class = app(BlockRegistry::class)->classFor($attributes['type'] ?? null);
+        $isDataDirty = $this->isDirty('data');
+
+        if ($class === null || ($attributes['data'] ?? null) === null) {
+            return;
+        }
+
+        $shared = (array) json_decode((string) $attributes['data'], true, flags: JSON_THROW_ON_ERROR);
+
+        if (! is_subclass_of($class, TranslatableBlockData::class)) {
+            if ($isDataDirty) {
+                $class::validate($shared);
+            }
+
+            return;
+        }
+
+        $locales = array_keys($this->pendingBlockTranslations);
+
+        if ($isDataDirty) {
+            $locales[] = $this->getBlockLocale();
+        }
+
+        foreach (array_unique($locales) as $locale) {
+            $class::validate([...$shared, ...$this->translatedBlockPayload($locale, $class::translatableFields())]);
+        }
     }
 
     protected function persistPendingBlockTranslations(): void
