@@ -148,7 +148,7 @@ trait HasBlockTranslations
 
         if ($data instanceof TranslatableBlockData) {
             if (! $data instanceof $class) {
-                throw InvalidBlockData::typeMismatch((string) $this->getAttribute('type'), $data::class, app(BlockRegistry::class)->keyFor($class));
+                throw InvalidBlockData::typeMismatch((string) $this->blockType(), $data::class, app(BlockRegistry::class)->keyFor($class));
             }
 
             $data = array_intersect_key($data->toArray(), array_flip($class::translatableFields()));
@@ -355,7 +355,7 @@ trait HasBlockTranslations
      */
     protected function translatableBlockClass(): string
     {
-        $type = $this->getAttribute('type');
+        $type = $this->blockType();
         $class = app(BlockRegistry::class)->classFor($type);
 
         if ($class === null || ! is_subclass_of($class, TranslatableBlockData::class)) {

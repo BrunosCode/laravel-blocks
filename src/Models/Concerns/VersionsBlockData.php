@@ -37,7 +37,7 @@ trait VersionsBlockData
 
     protected function upgradeBlockData(): void
     {
-        $class = app(BlockRegistry::class)->classFor($this->getAttribute('type'));
+        $class = app(BlockRegistry::class)->classFor($this->blockType());
 
         if ($class === null) {
             return;

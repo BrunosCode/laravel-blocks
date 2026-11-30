@@ -47,7 +47,7 @@ final class BlockRelationLoader
                 continue;
             }
 
-            $class = $registry->classFor($block->getAttribute('type'));
+            $class = $registry->classFor($block->blockType());
             $relations = $class === null ? [] : BlockRelations::for($class);
 
             if ($relations === []) {

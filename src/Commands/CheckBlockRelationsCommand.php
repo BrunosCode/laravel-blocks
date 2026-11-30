@@ -79,7 +79,7 @@ class CheckBlockRelationsCommand extends Command
                 if ($missing !== []) {
                     $rows[] = [
                         (string) $block->getKey(),
-                        (string) $block->getAttribute('type'),
+                        (string) $block->blockType(),
                         $block->getAttribute('blockable_type').' #'.$block->getAttribute('blockable_id'),
                         $relation->property,
                         implode(', ', $missing),

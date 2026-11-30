@@ -56,6 +56,16 @@ class Block extends Model
     }
 
     /**
+     * The stored type key, also when the app casts `type` to an enum.
+     */
+    public function blockType(): ?string
+    {
+        $type = $this->attributes['type'] ?? null;
+
+        return $type === null ? null : (string) $type;
+    }
+
+    /**
      * @param  Builder<static>  $query
      */
     public function scopeOfType(Builder $query, string ...$types): void
