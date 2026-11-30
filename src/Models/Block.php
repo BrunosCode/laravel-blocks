@@ -7,6 +7,7 @@ use BrunosCode\Blocks\Casts\BlockDataCast;
 use BrunosCode\Blocks\Models\Concerns\HasBlockRelations;
 use BrunosCode\Blocks\Models\Concerns\HasBlockTranslations;
 use BrunosCode\Blocks\Models\Concerns\SortsBlocks;
+use BrunosCode\Blocks\Models\Concerns\VersionsBlockData;
 use BrunosCode\Blocks\UnknownBlock;
 use Illuminate\Database\Eloquent\Attributes\CollectedBy;
 use Illuminate\Database\Eloquent\Builder;
@@ -18,6 +19,7 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  * @property int $id
  * @property string $type
  * @property BlockData|UnknownBlock|null $data
+ * @property int $data_version
  * @property int $sort_order
  * @property-read Collection<int, BlockTranslation> $blockTranslations
  */
@@ -27,6 +29,7 @@ class Block extends Model
     use HasBlockRelations;
     use HasBlockTranslations;
     use SortsBlocks;
+    use VersionsBlockData;
 
     protected $table = 'blocks';
 
@@ -39,6 +42,7 @@ class Block extends Model
     {
         return [
             'data' => BlockDataCast::class,
+            'data_version' => 'integer',
             'sort_order' => 'integer',
         ];
     }

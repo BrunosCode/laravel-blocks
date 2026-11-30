@@ -39,6 +39,13 @@ trait HasBlockTranslations
      */
     protected array $blockTranslationSnapshots = [];
 
+    /**
+     * Locales whose stored translation is replaced, not merged, on save.
+     *
+     * @var array<string, true>
+     */
+    protected array $replacedBlockTranslationLocales = [];
+
     protected ?string $blockLocale = null;
 
     /**
@@ -51,10 +58,6 @@ trait HasBlockTranslations
 
     public static function bootHasBlockTranslations(): void
     {
-        static::saving(function (self $block): void {
-            $block->validateBlockData();
-        });
-
         static::saved(function (self $block): void {
             $block->persistPendingBlockTranslations();
         });
@@ -230,6 +233,20 @@ trait HasBlockTranslations
     }
 
     /**
+     * Replaces the stored translation of a locale with the given values on
+     * save, keeping the unsaved changes on top.
+     *
+     * @param  array<string, mixed>  $values
+     *
+     * @internal Used by VersionsBlockData.
+     */
+    public function replaceBlockTranslation(string $locale, array $values): void
+    {
+        $this->pendingBlockTranslations[$locale] = [...$values, ...$this->pendingBlockTranslations[$locale] ?? []];
+        $this->replacedBlockTranslationLocales[$locale] = true;
+    }
+
+    /**
      * Validates the block as it will be stored: the shared fields with the
      * block locale when `data` changed, and with every locale that has
      * unsaved translations.
@@ -280,22 +297,29 @@ trait HasBlockTranslations
 
         foreach ($this->pendingBlockTranslations as $locale => $values) {
             $translation = $this->blockTranslations()->firstOrNew(['locale' => $locale]);
+            $stored = isset($this->replacedBlockTranslationLocales[$locale]) ? [] : $translation->data ?? [];
             $translation->data = array_filter(
-                [...$translation->data ?? [], ...$values],
+                [...$stored, ...$values],
                 fn (mixed $value): bool => $value !== null,
             );
             $translation->save();
         }
 
         $this->pendingBlockTranslations = [];
+        $this->replacedBlockTranslationLocales = [];
         $this->loadedBlockTranslationLocales = null;
         $this->unsetRelation('blockTranslations');
     }
 
     /**
+     * The stored translation of a locale with its unsaved changes, without
+     * fallback.
+     *
      * @return array<string, mixed>
+     *
+     * @internal Used by BlockDataCast.
      */
-    protected function blockTranslationPayload(string $locale): array
+    public function blockTranslationPayload(string $locale): array
     {
         return [
             ...$this->storedBlockTranslation($locale)->data ?? [],

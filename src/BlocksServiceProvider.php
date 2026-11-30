@@ -6,6 +6,7 @@ use BrunosCode\Blocks\Commands\CacheBlocksCommand;
 use BrunosCode\Blocks\Commands\ClearBlocksCommand;
 use BrunosCode\Blocks\Commands\InstallTranslationsCommand;
 use BrunosCode\Blocks\Commands\MakeBlockCommand;
+use BrunosCode\Blocks\Commands\UpgradeBlocksCommand;
 use BrunosCode\Blocks\Support\BlockDiscovery;
 use BrunosCode\Blocks\Support\BlockRegistry;
 use Spatie\LaravelPackageTools\Commands\InstallCommand;
@@ -25,6 +26,7 @@ class BlocksServiceProvider extends PackageServiceProvider
                 CacheBlocksCommand::class,
                 ClearBlocksCommand::class,
                 MakeBlockCommand::class,
+                UpgradeBlocksCommand::class,
             ])
             ->hasInstallCommand(function (InstallCommand $command): void {
                 $command

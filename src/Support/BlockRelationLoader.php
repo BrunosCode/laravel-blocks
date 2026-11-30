@@ -34,6 +34,11 @@ final class BlockRelationLoader
             }
 
             $payload = self::storedPayload($block);
+            $version = $block->storedBlockDataVersion($class);
+
+            if ($version < $class::version()) {
+                $payload = $class::migrate($payload, $version);
+            }
 
             foreach ($relations as $relation) {
                 $value = $payload[$relation->storedKey] ?? null;
