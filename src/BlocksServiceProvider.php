@@ -3,6 +3,7 @@
 namespace BrunosCode\Blocks;
 
 use BrunosCode\Blocks\Commands\CacheBlocksCommand;
+use BrunosCode\Blocks\Commands\CheckBlockRelationsCommand;
 use BrunosCode\Blocks\Commands\ClearBlocksCommand;
 use BrunosCode\Blocks\Commands\InstallTranslationsCommand;
 use BrunosCode\Blocks\Commands\MakeBlockCommand;
@@ -27,6 +28,7 @@ class BlocksServiceProvider extends PackageServiceProvider
                 ClearBlocksCommand::class,
                 MakeBlockCommand::class,
                 UpgradeBlocksCommand::class,
+                CheckBlockRelationsCommand::class,
             ])
             ->hasInstallCommand(function (InstallCommand $command): void {
                 $command

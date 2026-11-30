@@ -17,6 +17,27 @@ final class BlockRelationLoader
      */
     public static function load(iterable $blocks): void
     {
+        foreach (self::group($blocks) as $group) {
+            $relation = $group['relation'];
+            $models = $group['keys'] === []
+                ? new Collection
+                : $relation->query()->whereKey($group['keys'])->get()->keyBy(fn (Model $model): mixed => $model->getKey());
+
+            foreach ($group['blocks'] as [$block, $value]) {
+                $block->setLoadedBlockRelation($relation->property, $value, self::resolve($relation, $value, $models));
+            }
+        }
+    }
+
+    /**
+     * Groups the blocks by relation, with the stored key of each block (in the
+     * current shape of its class) and all the keys of the group.
+     *
+     * @param  iterable<mixed>  $blocks
+     * @return array<string, array{relation: BlockRelation, blocks: list<array{Block, mixed}>, keys: list<int|string>}>
+     */
+    public static function group(iterable $blocks): array
+    {
         /** @var array<string, array{relation: BlockRelation, blocks: list<array{Block, mixed}>, keys: list<int|string>}> $groups */
         $groups = [];
         $registry = app(BlockRegistry::class);
@@ -50,16 +71,11 @@ final class BlockRelationLoader
             }
         }
 
-        foreach ($groups as $group) {
-            $relation = $group['relation'];
-            $models = $group['keys'] === []
-                ? new Collection
-                : $relation->query()->whereKey(array_values(array_unique($group['keys'])))->get()->keyBy(fn (Model $model): mixed => $model->getKey());
-
-            foreach ($group['blocks'] as [$block, $value]) {
-                $block->setLoadedBlockRelation($relation->property, $value, self::resolve($relation, $value, $models));
-            }
+        foreach ($groups as $name => $group) {
+            $groups[$name]['keys'] = array_values(array_unique($group['keys']));
         }
+
+        return $groups;
     }
 
     /**
