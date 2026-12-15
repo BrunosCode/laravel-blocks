@@ -314,6 +314,15 @@ A page with three wine lists and two wine selections runs one query for the cate
 
 Relation properties are left out of validation, `toArray()`, `toJson()` and the stored JSON. Reading one that was not loaded throws `BlockRelationNotLoaded` everywhere but production, where it reads as `null` or an empty collection (`blocks.relations.throw_when_not_loaded`). Changing the key drops the loaded model: load the relations again.
 
+Keys are stored in the block JSON, so there is no foreign key: deleting a model leaves its key in the blocks, where it is skipped on read. To find those blocks:
+
+```bash
+php artisan blocks:check-relations                    # every block type with relations
+php artisan blocks:check-relations --type=wine_list   # only some types
+```
+
+The command lists each block with its owner, the property and the missing keys, and exits with an error when it finds any, so it can run in a scheduled task or in CI. Models hidden by a global scope (e.g. soft deleted) count as missing; the constraints in `eagerLoad()` do not.
+
 ## Schema versions
 
 When a block's fields change shape (a field is renamed, moved or split), raise `version()` and turn the old shapes into the new one in `migrate()`. No database migration is needed:
