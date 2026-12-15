@@ -38,6 +38,44 @@ final class InvalidBlockData extends InvalidArgumentException
         return new self("Cannot store [{$class}] (key [{$expectedKey}]) on a block of type [{$type}].");
     }
 
+    public static function translationsDisabled(string $class): self
+    {
+        return new self("Block class [{$class}] is translatable, but block translations are not installed. Run `php artisan blocks:install-translations`.");
+    }
+
+    public static function notTranslatableType(?string $type): self
+    {
+        $type ??= 'null';
+
+        return new self("Blocks of type [{$type}] have no translations: their class does not extend BrunosCode\\Blocks\\TranslatableBlockData.");
+    }
+
+    /**
+     * @param  list<string>  $fields
+     */
+    public static function notTranslatableFields(string $class, array $fields): self
+    {
+        return new self('Fields ['.implode(', ', $fields)."] of [{$class}] are not #[Translatable].");
+    }
+
+    /**
+     * @param  list<string>  $allowed
+     */
+    public static function localeNotAllowed(string $locale, array $allowed): self
+    {
+        return new self("Locale [{$locale}] is not allowed for blocks. Allowed locales: ".implode(', ', $allowed).'.');
+    }
+
+    public static function modelWithoutTranslations(string $model, string $class): self
+    {
+        return new self("Model [{$model}] must extend BrunosCode\\Blocks\\Models\\Block to store the translatable block [{$class}].");
+    }
+
+    public static function invalidModel(string $class): self
+    {
+        return new self("The block model [{$class}] set in config('blocks.model') must extend BrunosCode\\Blocks\\Models\\Block.");
+    }
+
     public static function unsupportedValue(string $given): self
     {
         return new self("Block data must be an array, a BlockData or an UnknownBlock, [{$given}] given.");

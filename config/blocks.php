@@ -3,8 +3,9 @@
 return [
 
     /*
-     * The Eloquent model used for blocks. Extend BrunosCode\Blocks\Models\Block
-     * in your app to add relations (media, categories, …) and point this to it.
+     * The Eloquent model used for blocks, e.g. by the HasBlocks trait. Extend
+     * BrunosCode\Blocks\Models\Block in your app to add relations (media,
+     * categories, …) and point this to it.
      */
     'model' => BrunosCode\Blocks\Models\Block::class,
 
@@ -17,14 +18,32 @@ return [
     ],
 
     /*
+     * Validate block data with its laravel-data rules before saving: arrays
+     * assigned to `data` go through validateAndCreate(), and the complete
+     * block (shared fields plus each changed locale) is validated on save.
+     */
+    'validate_on_save' => true,
+
+    'translations' => [
+
+        /*
+         * Turned on by `php artisan blocks:install-translations`, which also
+         * publishes the block_translations migration. Block classes that
+         * extend TranslatableBlockData can be registered only when true.
+         */
+        'enabled' => false,
+
+    ],
+
+    /*
      * Locales accepted by #[Translatable] fields. When null, the app locale
      * and the app fallback locale are used.
      */
     'locales' => null,
 
     /*
-     * Locale that must be present when a required translatable field is given
-     * as an array. When null, config('app.fallback_locale') is used.
+     * Locale used for a translatable field that has no value in the requested
+     * locale. When null, config('app.fallback_locale') is used.
      */
     'fallback_locale' => null,
 

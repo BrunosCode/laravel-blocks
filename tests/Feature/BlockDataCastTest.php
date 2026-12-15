@@ -21,22 +21,20 @@ function makeBlock(array $attributes): Block
 }
 
 it('stores block data as flat json without a type envelope', function () {
-    $block = makeBlock([
-        'type' => 'hero',
-        'data' => ['title' => ['it' => 'Città', 'en' => 'City'], 'link' => '/contatti'],
-    ]);
+    $block = makeBlock(['type' => 'spacer', 'data' => ['height' => 80]]);
 
-    expect(storedPayload($block))->toBe([
-        'title' => ['it' => 'Città', 'en' => 'City'],
-        'subtitle' => null,
-        'link' => '/contatti',
-        'text_variant' => 'light',
-    ]);
+    expect(storedPayload($block))->toBe(['height' => 80]);
+});
+
+it('keeps only the shared fields of a translatable block in the data column', function () {
+    $block = makeBlock(['type' => 'hero', 'data' => ['title' => 'Città', 'link' => '/contatti']]);
+
+    expect(storedPayload($block))->toBe(['link' => '/contatti', 'text_variant' => 'light']);
 });
 
 it('reads data back as the class registered for the type column', function () {
     $hero = makeBlock(['type' => 'hero', 'data' => ['title' => 'Prago', 'text_variant' => 'dark']]);
-    $table = makeBlock(['type' => 'table', 'data' => ['rows' => [['label' => ['it' => 'Uve'], 'value' => 'Corvina']]]]);
+    $table = makeBlock(['type' => 'table', 'data' => ['rows' => [['label' => 'Uve', 'value' => 'Corvina']]]]);
 
     $hero = $hero->fresh();
     $table = $table->fresh();
@@ -46,7 +44,7 @@ it('reads data back as the class registered for the type column', function () {
         ->and($hero->data->text_variant)->toBe(TextVariant::Dark)
         ->and($table->data)->toBeInstanceOf(TableBlock::class)
         ->and($table->data->rows[0])->toBeInstanceOf(TableRowData::class)
-        ->and($table->data->rows[0]->label)->toBe(['it' => 'Uve']);
+        ->and($table->data->rows[0]->label)->toBe('Uve');
 });
 
 it('sets the type column from a BlockData object, whatever the attribute order', function () {
@@ -87,7 +85,7 @@ it('falls back to UnknownBlock and keeps the raw payload for an unregistered typ
 it('does not mark data dirty when only the stored json formatting differs', function () {
     $block = makeBlock(['type' => 'hero', 'data' => ['title' => 'Prago']]);
     DB::table('blocks')->where('id', $block->id)->update([
-        'data' => '{"text_variant": "light", "link": null, "subtitle": null, "title": "Prago"}',
+        'data' => '{"text_variant": "light", "link": null}',
     ]);
 
     $block = $block->fresh();

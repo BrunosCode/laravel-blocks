@@ -5,6 +5,7 @@ namespace BrunosCode\Blocks\Support;
 use BrunosCode\Blocks\Attributes\Block;
 use BrunosCode\Blocks\BlockData;
 use BrunosCode\Blocks\Exceptions\InvalidBlockData;
+use BrunosCode\Blocks\TranslatableBlockData;
 use ReflectionClass;
 
 /**
@@ -77,6 +78,10 @@ final class BlockRegistry
     {
         if (! is_subclass_of($class, BlockData::class)) {
             throw InvalidBlockData::notBlockData($class);
+        }
+
+        if (is_subclass_of($class, TranslatableBlockData::class) && ! config('blocks.translations.enabled')) {
+            throw InvalidBlockData::translationsDisabled($class);
         }
 
         $attribute = (new ReflectionClass($class))->getAttributes(Block::class)[0] ?? null;

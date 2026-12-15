@@ -4,7 +4,10 @@ namespace BrunosCode\Blocks\Tests;
 
 use BrunosCode\Blocks\BlocksServiceProvider;
 use BrunosCode\Blocks\Tests\Fixtures\Blocks\HeroBlock;
+use BrunosCode\Blocks\Tests\Fixtures\Blocks\SpacerBlock;
 use BrunosCode\Blocks\Tests\Fixtures\Blocks\TableBlock;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
 use Orchestra\Testbench\TestCase as Orchestra;
 use Spatie\LaravelData\LaravelDataServiceProvider;
 
@@ -24,17 +27,29 @@ class TestCase extends Orchestra
     protected function defineEnvironment($app): void
     {
         $app['config']->set('database.default', 'testing');
-        $app['config']->set('blocks.locales', ['it', 'en']);
+        $app['config']->set('database.connections.testing.foreign_key_constraints', true);
+        $app['config']->set('app.locale', 'it');
+        $app['config']->set('blocks.translations.enabled', true);
+        $app['config']->set('blocks.locales', ['it', 'en', 'de']);
         $app['config']->set('blocks.fallback_locale', 'it');
         $app['config']->set('blocks.blocks', [
             HeroBlock::class,
             TableBlock::class,
+            SpacerBlock::class,
         ]);
     }
 
     protected function defineDatabaseMigrations(): void
     {
-        $migration = include __DIR__.'/../database/migrations/create_blocks_table.php.stub';
-        $migration->up();
+        foreach (['create_blocks_table', 'create_block_translations_table'] as $name) {
+            $migration = include __DIR__."/../database/migrations/{$name}.php.stub";
+            $migration->up();
+        }
+
+        Schema::create('pages', function (Blueprint $table) {
+            $table->id();
+            $table->string('title');
+            $table->timestamps();
+        });
     }
 }
