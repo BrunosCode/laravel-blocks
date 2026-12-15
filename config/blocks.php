@@ -10,11 +10,21 @@ return [
     'model' => BrunosCode\Blocks\Models\Block::class,
 
     /*
-     * Block classes to register. Each class must extend BlockData and carry
-     * the #[Block] attribute with its unique key.
+     * Block classes to register by hand. Each class must extend BlockData and
+     * carry the #[Block] attribute with its unique key.
      */
     'blocks' => [
         // App\Blocks\HeroBlock::class,
+    ],
+
+    /*
+     * Directories scanned for block classes, as namespace => directory.
+     * Non-abstract BlockData classes with a #[Block] attribute are registered.
+     * Cache the result in production with `php artisan blocks:cache` (also
+     * run by `php artisan optimize`).
+     */
+    'discover' => [
+        'App\\Blocks' => app_path('Blocks'),
     ],
 
     /*

@@ -2,7 +2,11 @@
 
 namespace BrunosCode\Blocks;
 
+use BrunosCode\Blocks\Commands\CacheBlocksCommand;
+use BrunosCode\Blocks\Commands\ClearBlocksCommand;
 use BrunosCode\Blocks\Commands\InstallTranslationsCommand;
+use BrunosCode\Blocks\Commands\MakeBlockCommand;
+use BrunosCode\Blocks\Support\BlockDiscovery;
 use BrunosCode\Blocks\Support\BlockRegistry;
 use Spatie\LaravelPackageTools\Commands\InstallCommand;
 use Spatie\LaravelPackageTools\Package;
@@ -16,7 +20,12 @@ class BlocksServiceProvider extends PackageServiceProvider
             ->name('laravel-blocks')
             ->hasConfigFile('blocks')
             ->hasMigration('create_blocks_table')
-            ->hasCommand(InstallTranslationsCommand::class)
+            ->hasCommands([
+                InstallTranslationsCommand::class,
+                CacheBlocksCommand::class,
+                ClearBlocksCommand::class,
+                MakeBlockCommand::class,
+            ])
             ->hasInstallCommand(function (InstallCommand $command): void {
                 $command
                     ->publishConfigFile()
@@ -28,7 +37,12 @@ class BlocksServiceProvider extends PackageServiceProvider
     public function packageRegistered(): void
     {
         $this->app->singleton(BlockRegistry::class, function (): BlockRegistry {
-            return (new BlockRegistry)->register(...config('blocks.blocks', []));
+            return (new BlockRegistry)->register(...config('blocks.blocks', []), ...BlockDiscovery::classes());
         });
+    }
+
+    public function packageBooted(): void
+    {
+        $this->optimizes(optimize: 'blocks:cache', clear: 'blocks:clear');
     }
 }

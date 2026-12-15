@@ -1,0 +1,14 @@
+<?php
+
+namespace {{ namespace }};
+
+use BrunosCode\Blocks\Attributes\Block;
+use BrunosCode\Blocks\BlockData;
+
+#[Block('{{ key }}', label: '{{ label }}')]
+final class {{ class }} extends BlockData
+{
+    public function __construct(
+        //
+    ) {}
+}
