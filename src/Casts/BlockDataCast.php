@@ -7,6 +7,7 @@ use BrunosCode\Blocks\Exceptions\InvalidBlockData;
 use BrunosCode\Blocks\Models\Block;
 use BrunosCode\Blocks\Support\BlockRegistry;
 use BrunosCode\Blocks\Support\BlockRelations;
+use BrunosCode\Blocks\Support\Locales;
 use BrunosCode\Blocks\TranslatableBlockData;
 use BrunosCode\Blocks\UnknownBlock;
 use Illuminate\Contracts\Database\Eloquent\CastsAttributes;
@@ -67,12 +68,12 @@ final class BlockDataCast implements CastsAttributes, ComparesCastableAttributes
         }
 
         if (! is_subclass_of($class, TranslatableBlockData::class)) {
-            return $this->withRelations($model, $class::from($payload));
+            return $this->withRelations($model, $class::from($this->upgrade($model, $class, $payload)));
         }
 
         $translatable = $this->translatableModel($model, $class);
         $fields = $class::translatableFields();
-        $block = $class::from([...$payload, ...$translatable->translatedBlockPayload($locale, $fields)]);
+        $block = $class::from($this->translatedPayload($translatable, $class, $locale, $payload));
 
         if ($rememberTranslation) {
             $translatable->rememberBlockTranslation($locale, $this->only($block->toArray(), $fields));
@@ -115,7 +116,10 @@ final class BlockDataCast implements CastsAttributes, ComparesCastableAttributes
 
             if (is_subclass_of($class, TranslatableBlockData::class)) {
                 $translatable = $this->translatableModel($model, $class);
-                $value = [...$translatable->translatedBlockPayload($translatable->getBlockLocale(), $class::translatableFields()), ...$value];
+                $fields = $class::translatableFields();
+                $stored = (array) ($this->decode($attributes[$key] ?? null) ?? []);
+                $current = $this->translatedPayload($translatable, $class, $translatable->getBlockLocale(), $stored);
+                $value = [...$this->only($current, $fields), ...$value];
             }
 
             $block = config('blocks.validate_on_save', true) ? $class::validateAndCreate($value) : $class::from($value);
@@ -151,6 +155,54 @@ final class BlockDataCast implements CastsAttributes, ComparesCastableAttributes
         $translatable->queueBlockTranslation($translatable->getBlockLocale(), $this->only($values, $fields));
 
         return json_encode(array_diff_key($values, array_flip($fields)), self::JSON_FLAGS);
+    }
+
+    /**
+     * The shared fields plus the translated fields in a locale, each falling
+     * back to the fallback locale, in the current shape of the class. For an
+     * outdated block every locale is migrated before falling back, since the
+     * stored fields may have other names.
+     *
+     * @param  class-string<TranslatableBlockData>  $class
+     * @param  array<string, mixed>  $shared
+     * @return array<string, mixed>
+     */
+    private function translatedPayload(Block $model, string $class, string $locale, array $shared): array
+    {
+        $fields = $class::translatableFields();
+        $version = $model->storedBlockDataVersion($class);
+
+        if ($version >= $class::version()) {
+            return [...$shared, ...$model->translatedBlockPayload($locale, $fields)];
+        }
+
+        $fallbackLocale = Locales::fallback();
+        $payload = $class::migrate([...$shared, ...$model->blockTranslationPayload($locale)], $version);
+        $fallback = $locale === $fallbackLocale ? [] : $class::migrate([...$shared, ...$model->blockTranslationPayload($fallbackLocale)], $version);
+
+        foreach ($fields as $field) {
+            $payload[$field] = $payload[$field] ?? $fallback[$field] ?? null;
+
+            if ($payload[$field] === null) {
+                unset($payload[$field]);
+            }
+        }
+
+        return $payload;
+    }
+
+    /**
+     * Migrates a payload stored with an older version of the block class.
+     *
+     * @param  class-string<BlockData>  $class
+     * @param  array<string, mixed>  $payload
+     * @return array<string, mixed>
+     */
+    private function upgrade(Model $model, string $class, array $payload): array
+    {
+        $version = $model instanceof Block ? $model->storedBlockDataVersion($class) : $class::version();
+
+        return $version < $class::version() ? $class::migrate($payload, $version) : $payload;
     }
 
     /**

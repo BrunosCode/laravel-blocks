@@ -3,7 +3,9 @@
 namespace BrunosCode\Blocks\Tests;
 
 use BrunosCode\Blocks\BlocksServiceProvider;
+use BrunosCode\Blocks\Tests\Fixtures\Blocks\BannerBlock;
 use BrunosCode\Blocks\Tests\Fixtures\Blocks\CategoryBlock;
+use BrunosCode\Blocks\Tests\Fixtures\Blocks\CitationBlock;
 use BrunosCode\Blocks\Tests\Fixtures\Blocks\HeroBlock;
 use BrunosCode\Blocks\Tests\Fixtures\Blocks\ProductSelectionBlock;
 use BrunosCode\Blocks\Tests\Fixtures\Blocks\SpacerBlock;
@@ -41,6 +43,8 @@ class TestCase extends Orchestra
             SpacerBlock::class,
             CategoryBlock::class,
             ProductSelectionBlock::class,
+            CitationBlock::class,
+            BannerBlock::class,
         ]);
     }
 

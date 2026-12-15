@@ -26,6 +26,29 @@ abstract class BlockData extends Data
     }
 
     /**
+     * The version of this block's schema. Raise it when you rename, move or
+     * reshape fields, and handle the old shapes in migrate().
+     */
+    public static function version(): int
+    {
+        return 1;
+    }
+
+    /**
+     * Turns data stored with an older version() into the current shape. It
+     * receives the stored payload (for a translatable block: the shared fields
+     * plus the translated fields of one locale, some of which may be missing)
+     * and the version it was stored with.
+     *
+     * @param  array<string, mixed>  $payload
+     * @return array<string, mixed>
+     */
+    public static function migrate(array $payload, int $fromVersion): array
+    {
+        return $payload;
+    }
+
+    /**
      * Called for #[FromRelation] properties that were not loaded.
      */
     public function __get(string $name): mixed

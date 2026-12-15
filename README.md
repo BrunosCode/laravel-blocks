@@ -38,6 +38,7 @@ The core depends only on Laravel and laravel-data. It does not know about Filame
 - [Storing and reading blocks](#storing-and-reading-blocks)
 - [Translations](#translations)
 - [Related models](#related-models)
+- [Schema versions](#schema-versions)
 - [Validation](#validation)
 - [Registry and facade](#registry-and-facade)
 - [Unknown block types](#unknown-block-types)
@@ -69,7 +70,7 @@ php artisan migrate
 
 Or do all of it in one go with `php artisan blocks:install`.
 
-The migration creates a `blocks` table with a `blockable` morph, an indexed `type` string, a nullable `data` JSON column, `sort_order` and timestamps.
+The migration creates a `blocks` table with a `blockable` morph, an indexed `type` string, a nullable `data` JSON column, `data_version` (the schema version the data was stored with), `sort_order` and timestamps.
 
 For a multilingual site, install the translations as well (see [Translations](#translations)):
 
@@ -313,6 +314,55 @@ A page with three wine lists and two wine selections runs one query for the cate
 
 Relation properties are left out of validation, `toArray()`, `toJson()` and the stored JSON. Reading one that was not loaded throws `BlockRelationNotLoaded` everywhere but production, where it reads as `null` or an empty collection (`blocks.relations.throw_when_not_loaded`). Changing the key drops the loaded model: load the relations again.
 
+## Schema versions
+
+When a block's fields change shape (a field is renamed, moved or split), raise `version()` and turn the old shapes into the new one in `migrate()`. No database migration is needed:
+
+```php
+#[Block('quote')]
+class QuoteBlock extends TranslatableBlockData
+{
+    public function __construct(
+        #[Translatable]
+        public string $text,           // was `quote` in version 1
+        public ?string $author_name,   // was `author` in version 1
+    ) {}
+
+    public static function version(): int
+    {
+        return 2;
+    }
+
+    public static function migrate(array $payload, int $fromVersion): array
+    {
+        if ($fromVersion < 2) {
+            if (array_key_exists('quote', $payload)) {
+                $payload['text'] = $payload['quote'];
+            }
+
+            if (array_key_exists('author', $payload)) {
+                $payload['author_name'] = $payload['author'];
+            }
+
+            unset($payload['quote'], $payload['author']);
+        }
+
+        return $payload;
+    }
+}
+```
+
+Each block stores the version its data was written with in `data_version`. Blocks with an older version are migrated when read, so pages keep working right after a deploy. The next save writes them in the current shape: the shared data and every stored locale. To rewrite all of them at once:
+
+```bash
+php artisan blocks:upgrade                 # every outdated block
+php artisan blocks:upgrade --type=quote    # only some types
+```
+
+Blocks that fail validation after the migration are listed, left unchanged, and make the command exit with an error.
+
+`migrate()` receives the stored payload. For a translatable block that is the shared fields plus the fields of one locale, and some translated fields may be missing (they fall back to another locale), so check keys before moving them. Handle every older version in the same method (`if ($fromVersion < 2) …`, `if ($fromVersion < 3) …`).
+
 ## Validation
 
 Blocks are validated with their laravel-data rules before they reach the database (`blocks.validate_on_save`, on by default):
@@ -395,11 +445,11 @@ The core is the first of three packages:
 
 | Package | Status |
 |---|---|
-| `brunoscode/laravel-blocks` (this one) | In progress: cast, registry, per-locale translations, validation on save, `HasBlocks`, class discovery and related models done |
+| `brunoscode/laravel-blocks` (this one) | In progress: cast, registry, per-locale translations, validation on save, `HasBlocks`, class discovery, related models and schema versions done |
 | `brunoscode/filament-blocks` | Planned: Filament forms generated from block classes |
 | `brunoscode/laravel-block-builder` | Planned: live preview and visual builder for Blade, Livewire and Inertia |
 
-Next in the core: schema versioning with `version()` / `migrate()`.
+Next: the first tagged release of the core, then `brunoscode/filament-blocks`.
 
 ## Testing
 
