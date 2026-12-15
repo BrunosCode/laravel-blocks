@@ -44,7 +44,7 @@ class UpgradeBlocksCommand extends Command
                             $upgraded++;
                         } catch (ValidationException $exception) {
                             $failed++;
-                            $this->components->error("Block [{$block->getKey()}] ({$block->type}): {$exception->getMessage()}");
+                            $this->components->error("Block [{$block->getKey()}] ({$block->blockType()}): {$exception->getMessage()}");
                         }
                     }
                 });

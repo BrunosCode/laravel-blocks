@@ -23,7 +23,8 @@ class CacheBlocksCommand extends Command
         $classes = BlockDiscovery::discover();
 
         $files->ensureDirectoryExists(dirname(BlockDiscovery::cachePath()));
-        $files->put(BlockDiscovery::cachePath(), '<?php return '.var_export($classes, true).';'.PHP_EOL);
+        $lines = array_map(fn (string $class): string => '    \\'.ltrim($class, '\\').'::class,'.PHP_EOL, $classes);
+        $files->put(BlockDiscovery::cachePath(), '<?php'.PHP_EOL.PHP_EOL.'return ['.PHP_EOL.implode('', $lines).'];'.PHP_EOL);
 
         $this->components->info('Cached '.count($classes).' block '.str('class')->plural(count($classes)).'.');
 
