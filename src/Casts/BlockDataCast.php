@@ -6,6 +6,7 @@ use BrunosCode\Blocks\BlockData;
 use BrunosCode\Blocks\Exceptions\InvalidBlockData;
 use BrunosCode\Blocks\Models\Block;
 use BrunosCode\Blocks\Support\BlockRegistry;
+use BrunosCode\Blocks\Support\BlockRelations;
 use BrunosCode\Blocks\TranslatableBlockData;
 use BrunosCode\Blocks\UnknownBlock;
 use Illuminate\Contracts\Database\Eloquent\CastsAttributes;
@@ -66,7 +67,7 @@ final class BlockDataCast implements CastsAttributes, ComparesCastableAttributes
         }
 
         if (! is_subclass_of($class, TranslatableBlockData::class)) {
-            return $class::from($payload);
+            return $this->withRelations($model, $class::from($payload));
         }
 
         $translatable = $this->translatableModel($model, $class);
@@ -77,7 +78,7 @@ final class BlockDataCast implements CastsAttributes, ComparesCastableAttributes
             $translatable->rememberBlockTranslation($locale, $this->only($block->toArray(), $fields));
         }
 
-        return $block;
+        return $this->withRelations($model, $block);
     }
 
     /**
@@ -150,6 +151,25 @@ final class BlockDataCast implements CastsAttributes, ComparesCastableAttributes
         $translatable->queueBlockTranslation($translatable->getBlockLocale(), $this->only($values, $fields));
 
         return json_encode(array_diff_key($values, array_flip($fields)), self::JSON_FLAGS);
+    }
+
+    /**
+     * Fills the #[FromRelation] properties loaded on the block model; leaves
+     * the others unset.
+     */
+    private function withRelations(Model $model, BlockData $block): BlockData
+    {
+        if ($model instanceof Block) {
+            $model->applyBlockRelations($block);
+
+            return $block;
+        }
+
+        foreach (array_keys(BlockRelations::for($block::class)) as $property) {
+            unset($block->{$property});
+        }
+
+        return $block;
     }
 
     /**

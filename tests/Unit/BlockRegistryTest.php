@@ -10,7 +10,7 @@ use BrunosCode\Blocks\Tests\Fixtures\Blocks\SpacerBlock;
 use BrunosCode\Blocks\Tests\Fixtures\Blocks\TableBlock;
 
 it('registers the classes listed in config and maps keys both ways', function () {
-    expect(Blocks::all())->toBe(['hero' => HeroBlock::class, 'table' => TableBlock::class, 'spacer' => SpacerBlock::class])
+    expect(Blocks::all())->toMatchArray(['hero' => HeroBlock::class, 'table' => TableBlock::class, 'spacer' => SpacerBlock::class])
         ->and(Blocks::classFor('hero'))->toBe(HeroBlock::class)
         ->and(Blocks::classFor('missing'))->toBeNull()
         ->and(Blocks::keyFor(TableBlock::class))->toBe('table')

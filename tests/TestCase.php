@@ -3,7 +3,9 @@
 namespace BrunosCode\Blocks\Tests;
 
 use BrunosCode\Blocks\BlocksServiceProvider;
+use BrunosCode\Blocks\Tests\Fixtures\Blocks\CategoryBlock;
 use BrunosCode\Blocks\Tests\Fixtures\Blocks\HeroBlock;
+use BrunosCode\Blocks\Tests\Fixtures\Blocks\ProductSelectionBlock;
 use BrunosCode\Blocks\Tests\Fixtures\Blocks\SpacerBlock;
 use BrunosCode\Blocks\Tests\Fixtures\Blocks\TableBlock;
 use Illuminate\Database\Schema\Blueprint;
@@ -37,6 +39,8 @@ class TestCase extends Orchestra
             HeroBlock::class,
             TableBlock::class,
             SpacerBlock::class,
+            CategoryBlock::class,
+            ProductSelectionBlock::class,
         ]);
     }
 
@@ -50,6 +54,20 @@ class TestCase extends Orchestra
         Schema::create('pages', function (Blueprint $table) {
             $table->id();
             $table->string('title');
+            $table->timestamps();
+        });
+
+        Schema::create('categories', function (Blueprint $table) {
+            $table->id();
+            $table->string('name');
+            $table->timestamps();
+        });
+
+        Schema::create('products', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('category_id')->nullable();
+            $table->string('name');
+            $table->boolean('is_published')->default(true);
             $table->timestamps();
         });
     }

@@ -37,6 +37,7 @@ The core depends only on Laravel and laravel-data. It does not know about Filame
 - [Defining a block](#defining-a-block)
 - [Storing and reading blocks](#storing-and-reading-blocks)
 - [Translations](#translations)
+- [Related models](#related-models)
 - [Validation](#validation)
 - [Registry and facade](#registry-and-facade)
 - [Unknown block types](#unknown-block-types)
@@ -261,6 +262,57 @@ Reading a block in a locale and saving it does not copy fallback values into tha
 
 The method names (`blockTranslations()`, `setBlockLocale()`, `putTranslation()`, `dataFor()`) do not clash with spatie/laravel-translatable, so an app model can extend `Block` while it still uses `HasTranslations` during a migration.
 
+## Related models
+
+A block stores the keys of the models it shows (a category, a list of products) and declares the models with `#[FromRelation]`. The models are loaded for all the blocks at once, with one query per relation:
+
+```php
+use BrunosCode\Blocks\Attributes\FromRelation;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
+
+#[Block('wine_list')]
+class WineListBlock extends BlockData
+{
+    public ?int $category_id = null;                    // stored in `data`
+
+    #[FromRelation(Category::class, key: 'category_id', with: ['wines'])]
+    public ?Category $category = null;                  // loaded, never stored
+}
+
+#[Block('wine_selection')]
+class WineSelectionBlock extends BlockData
+{
+    /** @var list<int> */
+    public array $wine_ids = [];
+
+    /** @var Collection<int, Wine> */
+    #[FromRelation(Wine::class, key: 'wine_ids')]
+    public Collection $wines;                           // in the order of wine_ids
+
+    /** Constraints for the relation queries, keyed by property. */
+    public static function eagerLoad(): array
+    {
+        return ['wines' => fn (Builder $query) => $query->where('is_published', true)];
+    }
+}
+```
+
+Type the property as the model (nullable) for a single key, or as a `Collection` for a list of keys. Declare it as a plain property, outside the constructor. Keys with no matching model, and models filtered out by `eagerLoad()`, are skipped.
+
+Load the relations when you query the blocks, or later on blocks you already have:
+
+```php
+Page::with(['blocks' => fn ($query) => $query->withTranslations('en')->withBlockRelations()])->find($id);
+
+$page->blocks->loadBlockRelations();
+$block->loadBlockRelations();
+```
+
+A page with three wine lists and two wine selections runs one query for the categories (plus one for their wines) and one for the selected wines. Blocks without relations add no query.
+
+Relation properties are left out of validation, `toArray()`, `toJson()` and the stored JSON. Reading one that was not loaded throws `BlockRelationNotLoaded` everywhere but production, where it reads as `null` or an empty collection (`blocks.relations.throw_when_not_loaded`). Changing the key drops the loaded model: load the relations again.
+
 ## Validation
 
 Blocks are validated with their laravel-data rules before they reach the database (`blocks.validate_on_save`, on by default):
@@ -319,6 +371,11 @@ return [
     // Validate block data with its laravel-data rules before saving.
     'validate_on_save' => true,
 
+    // Throw when a #[FromRelation] property is read but not loaded; null = outside production.
+    'relations' => [
+        'throw_when_not_loaded' => null,
+    ],
+
     // Set to true by `blocks:install-translations`.
     'translations' => [
         'enabled' => false,
@@ -338,11 +395,11 @@ The core is the first of three packages:
 
 | Package | Status |
 |---|---|
-| `brunoscode/laravel-blocks` (this one) | In progress: cast, registry, per-locale translations, validation on save, `HasBlocks` and class discovery done |
+| `brunoscode/laravel-blocks` (this one) | In progress: cast, registry, per-locale translations, validation on save, `HasBlocks`, class discovery and related models done |
 | `brunoscode/filament-blocks` | Planned: Filament forms generated from block classes |
 | `brunoscode/laravel-block-builder` | Planned: live preview and visual builder for Blade, Livewire and Inertia |
 
-Next in the core: relation-backed properties (`#[FromRelation]`), eager loading per type, and schema versioning with `version()` / `migrate()`.
+Next in the core: schema versioning with `version()` / `migrate()`.
 
 ## Testing
 
