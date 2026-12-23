@@ -26,11 +26,11 @@ it('keeps the shared and translated fields that an assigned array does not give'
 });
 
 it('keeps the missing fields of a block without translations', function () {
-    $block = storeBlock('card', ['button_label' => 'Scopri', 'color' => 'red']);
+    $block = storeBlock('card', ['button_label' => 'Scopri', 'icon' => 'star', 'color' => 'red']);
 
     $block->update(['data' => ['color' => 'blue']]);
 
-    expect($block->fresh()->data->toArray())->toBe(['button_label' => 'Scopri', 'color' => 'blue']);
+    expect($block->fresh()->data->toArray())->toBe(['button_label' => 'Scopri', 'iconName' => 'star', 'color' => 'blue']);
 });
 
 it('clears a field given as null', function () {

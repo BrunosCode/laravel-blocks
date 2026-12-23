@@ -115,7 +115,10 @@ final class BlockDataCast implements CastsAttributes, ComparesCastableAttributes
         if (is_array($value)) {
             $class = $this->registry()->classFor($type) ?? throw InvalidBlockData::unknownType($type);
 
-            $value = [...$this->currentPayload($model, $class, $key, $attributes, $value), ...$value];
+            $value = [
+                ...$this->withInputNames($class, $this->currentPayload($model, $class, $key, $attributes)),
+                ...$this->withInputNames($class, $value),
+            ];
             $block = config('blocks.validate_on_save', true) ? $class::validateAndCreate($value) : $class::from($value);
 
             return [$key => $this->store($model, $block)];
@@ -130,28 +133,44 @@ final class BlockDataCast implements CastsAttributes, ComparesCastableAttributes
      *
      * @param  class-string<BlockData>  $class
      * @param  array<string, mixed>  $attributes
-     * @param  array<string, mixed>  $given
      * @return array<string, mixed>
      */
-    private function currentPayload(Model $model, string $class, string $key, array $attributes, array $given): array
+    private function currentPayload(Model $model, string $class, string $key, array $attributes): array
     {
         $stored = $this->isDataOfAnotherType($model, $key, $attributes) ? null : $this->decode($attributes[$key] ?? null);
 
         if (is_subclass_of($class, TranslatableBlockData::class)) {
             $translatable = $this->translatableModel($model, $class);
-            $current = $this->translatedPayload($translatable, $class, $translatable->getBlockLocale(), (array) $stored);
-        } else {
-            $current = $stored === null ? [] : $this->upgrade($model, $class, (array) $stored);
+
+            return $this->translatedPayload($translatable, $class, $translatable->getBlockLocale(), (array) $stored);
         }
 
-        // A mapped property can be given by either name, but is stored by one.
+        return $stored === null ? [] : $this->upgrade($model, $class, (array) $stored);
+    }
+
+    /**
+     * Gives mapped properties the name that laravel-data validates. It ignores
+     * a property given by its PHP name, or by the name it is stored with, when
+     * its input name is another.
+     *
+     * @param  class-string<BlockData>  $class
+     * @param  array<string, mixed>  $values
+     * @return array<string, mixed>
+     */
+    private function withInputNames(string $class, array $values): array
+    {
         foreach (app(DataConfig::class)->getDataClass($class)->properties as $property) {
-            if (array_key_exists($property->name, $given) || array_key_exists($property->inputMappedName ?? $property->name, $given)) {
-                unset($current[$property->outputMappedName ?? $property->name]);
+            $inputName = $property->inputMappedName ?? $property->name;
+
+            foreach ([$property->name, $property->outputMappedName ?? $property->name] as $name) {
+                if ($name !== $inputName && array_key_exists($name, $values)) {
+                    $values = [$inputName => $values[$name], ...$values];
+                    unset($values[$name]);
+                }
             }
         }
 
-        return $current;
+        return $values;
     }
 
     /**
