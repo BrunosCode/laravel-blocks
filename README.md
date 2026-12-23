@@ -44,6 +44,7 @@ The core depends only on Laravel and laravel-data. It does not know about Filame
 - [Unknown block types](#unknown-block-types)
 - [Configuration](#configuration)
 - [Roadmap](#roadmap)
+- [AI skills](#ai-skills)
 - [Testing](#testing)
 - [License](#license)
 
@@ -459,6 +460,10 @@ The core is the first of three packages:
 | `brunoscode/laravel-block-builder` | Planned: live preview and visual builder for Blade, Livewire and Inertia |
 
 Next: the first tagged release of the core, then `brunoscode/filament-blocks`.
+
+## AI skills
+
+The package ships a [Laravel Boost](https://github.com/laravel/boost) skill, `laravel-blocks-development`. Run `php artisan boost:install` in your app and select this package to add it.
 
 ## Testing
 
