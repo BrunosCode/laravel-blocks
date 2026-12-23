@@ -53,13 +53,14 @@ $block->blockType();   // 'spacer'
 
 - With an array, put `type` before `data`: the cast needs it to pick the class. Otherwise it throws `InvalidBlockData`.
 - Leave `sort_order` out to append the block after the last one of its owner.
-- To change `data`, assign a new value. Changing a property of `$block->data` in place is not the documented way to save:
+- To change some fields, assign an array with only those: the others keep their value. Give `null` to clear one. Assign a `BlockData` object to replace the whole block.
 
 ```php
-$block->data = HeroBlock::from([...$block->data->toArray(), 'link' => '/contacts']);
+$block->data = ['link' => '/contacts'];
 $block->save();
 ```
 
+- Do not use `saveQuietly()` or query updates on blocks: they skip the validation and lose the translations, which are written by model events.
 - A `type` without a registered class reads as an `UnknownBlock` with the raw `payload`. Handle it when you render.
 - To add relations, media or soft deletes, extend `BrunosCode\Blocks\Models\Block` and set `blocks.model`.
 
@@ -78,7 +79,7 @@ $block->blockTranslationPayload('en');                          // what is store
 ```
 
 - Always query with `withTranslations($locale)` when you show many blocks, to avoid one query per block. Without a locale it loads them all.
-- A field missing in a locale falls back to `blocks.fallback_locale`.
+- A field missing or `null` in a locale falls back to `blocks.fallback_locale`. An empty string is a value and does not fall back.
 - `putTranslation()` accepts only `#[Translatable]` fields and the locales in `blocks.locales`.
 
 ## Related models

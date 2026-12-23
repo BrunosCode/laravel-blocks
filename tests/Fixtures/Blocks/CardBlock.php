@@ -1,0 +1,20 @@
+<?php
+
+namespace BrunosCode\Blocks\Tests\Fixtures\Blocks;
+
+use BrunosCode\Blocks\Attributes\Block;
+use BrunosCode\Blocks\BlockData;
+use Spatie\LaravelData\Attributes\MapName;
+
+/**
+ * Stores `buttonLabel` as `button_label`.
+ */
+#[Block('card')]
+class CardBlock extends BlockData
+{
+    public function __construct(
+        #[MapName('button_label')]
+        public ?string $buttonLabel = null,
+        public string $color = 'white',
+    ) {}
+}

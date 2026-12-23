@@ -14,6 +14,7 @@ use Illuminate\Contracts\Database\Eloquent\CastsAttributes;
 use Illuminate\Contracts\Database\Eloquent\ComparesCastableAttributes;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Log;
+use Spatie\LaravelData\Support\DataConfig;
 
 /**
  * Turns the `data` JSON column into the BlockData class registered for the
@@ -114,20 +115,55 @@ final class BlockDataCast implements CastsAttributes, ComparesCastableAttributes
         if (is_array($value)) {
             $class = $this->registry()->classFor($type) ?? throw InvalidBlockData::unknownType($type);
 
-            if (is_subclass_of($class, TranslatableBlockData::class)) {
-                $translatable = $this->translatableModel($model, $class);
-                $fields = $class::translatableFields();
-                $stored = (array) ($this->decode($attributes[$key] ?? null) ?? []);
-                $current = $this->translatedPayload($translatable, $class, $translatable->getBlockLocale(), $stored);
-                $value = [...$this->only($current, $fields), ...$value];
-            }
-
+            $value = [...$this->currentPayload($model, $class, $key, $attributes, $value), ...$value];
             $block = config('blocks.validate_on_save', true) ? $class::validateAndCreate($value) : $class::from($value);
 
             return [$key => $this->store($model, $block)];
         }
 
         throw InvalidBlockData::unsupportedValue(get_debug_type($value));
+    }
+
+    /**
+     * The current values of the block, for the fields that an assigned array
+     * does not give: assigning some fields leaves the others as they are.
+     *
+     * @param  class-string<BlockData>  $class
+     * @param  array<string, mixed>  $attributes
+     * @param  array<string, mixed>  $given
+     * @return array<string, mixed>
+     */
+    private function currentPayload(Model $model, string $class, string $key, array $attributes, array $given): array
+    {
+        $stored = $this->isDataOfAnotherType($model, $key, $attributes) ? null : $this->decode($attributes[$key] ?? null);
+
+        if (is_subclass_of($class, TranslatableBlockData::class)) {
+            $translatable = $this->translatableModel($model, $class);
+            $current = $this->translatedPayload($translatable, $class, $translatable->getBlockLocale(), (array) $stored);
+        } else {
+            $current = $stored === null ? [] : $this->upgrade($model, $class, (array) $stored);
+        }
+
+        // A mapped property can be given by either name, but is stored by one.
+        foreach (app(DataConfig::class)->getDataClass($class)->properties as $property) {
+            if (array_key_exists($property->name, $given) || array_key_exists($property->inputMappedName ?? $property->name, $given)) {
+                unset($current[$property->outputMappedName ?? $property->name]);
+            }
+        }
+
+        return $current;
+    }
+
+    /**
+     * Whether the type was changed and the data is still that of the old type.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    private function isDataOfAnotherType(Model $model, string $key, array $attributes): bool
+    {
+        return $model->exists
+            && $model->getRawOriginal($this->typeAttribute) !== ($attributes[$this->typeAttribute] ?? null)
+            && $model->getRawOriginal($key) === ($attributes[$key] ?? null);
     }
 
     /**

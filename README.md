@@ -194,6 +194,7 @@ The JSON is stored flat, without laravel-data's `{type, data}` envelope, because
 
 Things to know:
 
+- An assigned array changes only the fields it gives: the others keep their value, shared or translated. Give `null` to clear a field. To replace the whole block, assign a `BlockData` object.
 - Assigning a `BlockData` whose key does not match an already set `type` throws `InvalidBlockData`.
 - Assigning an array when `type` is empty or unknown throws `InvalidBlockData`. With mass assignment, put `type` before `data`.
 - The cast compares stored JSON by content, so a database that reformats JSON (MySQL reorders keys) does not mark blocks as dirty.
