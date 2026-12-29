@@ -507,8 +507,8 @@ return [
 | Package | What it does | Status |
 |---|---|---|
 | `brunoscode/laravel-blocks` (this one) | The core | Released, `0.x` |
-| `brunoscode/filament-blocks` | Filament forms generated from the block classes, and a builder field | In development |
-| `brunoscode/filament-live-preview` | A live preview window for any Filament form; does not depend on the other two | In development |
+| `brunoscode/filament-blocks` | Filament forms generated from the block classes, and a builder field | Released, `0.x` |
+| `brunoscode/filament-live-preview` | A live preview window for any Filament form; does not depend on the other two | Released, `0.x` |
 
 ## AI skills
 
