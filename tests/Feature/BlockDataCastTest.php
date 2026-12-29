@@ -33,14 +33,14 @@ it('keeps only the shared fields of a translatable block in the data column', fu
 });
 
 it('reads data back as the class registered for the type column', function () {
-    $hero = makeBlock(['type' => 'hero', 'data' => ['title' => 'Prago', 'text_variant' => 'dark']]);
+    $hero = makeBlock(['type' => 'hero', 'data' => ['title' => 'Welcome', 'text_variant' => 'dark']]);
     $table = makeBlock(['type' => 'table', 'data' => ['rows' => [['label' => 'Uve', 'value' => 'Corvina']]]]);
 
     $hero = $hero->fresh();
     $table = $table->fresh();
 
     expect($hero->data)->toBeInstanceOf(HeroBlock::class)
-        ->and($hero->data->title)->toBe('Prago')
+        ->and($hero->data->title)->toBe('Welcome')
         ->and($hero->data->text_variant)->toBe(TextVariant::Dark)
         ->and($table->data)->toBeInstanceOf(TableBlock::class)
         ->and($table->data->rows[0])->toBeInstanceOf(TableRowData::class)
@@ -48,18 +48,18 @@ it('reads data back as the class registered for the type column', function () {
 });
 
 it('sets the type column from a BlockData object, whatever the attribute order', function () {
-    $block = makeBlock(['data' => new HeroBlock(title: 'Prago')]);
+    $block = makeBlock(['data' => new HeroBlock(title: 'Welcome')]);
 
     expect($block->type)->toBe('hero')
         ->and($block->fresh()->data)->toBeInstanceOf(HeroBlock::class);
 });
 
 it('requires the type before data given as an array', function () {
-    makeBlock(['data' => ['title' => 'Prago'], 'type' => 'hero']);
+    makeBlock(['data' => ['title' => 'Welcome'], 'type' => 'hero']);
 })->throws(InvalidBlockData::class, 'No block class is registered for type [null]');
 
 it('refuses a BlockData whose key does not match the type column', function () {
-    makeBlock(['type' => 'table', 'data' => new HeroBlock(title: 'Prago')]);
+    makeBlock(['type' => 'table', 'data' => new HeroBlock(title: 'Welcome')]);
 })->throws(InvalidBlockData::class, 'on a block of type [table]');
 
 it('falls back to UnknownBlock and keeps the raw payload for an unregistered type', function () {
@@ -83,7 +83,7 @@ it('falls back to UnknownBlock and keeps the raw payload for an unregistered typ
 });
 
 it('does not mark data dirty when only the stored json formatting differs', function () {
-    $block = makeBlock(['type' => 'hero', 'data' => ['title' => 'Prago']]);
+    $block = makeBlock(['type' => 'hero', 'data' => ['title' => 'Welcome']]);
     DB::table('blocks')->where('id', $block->id)->update([
         'data' => '{"text_variant": "light", "link": null}',
     ]);

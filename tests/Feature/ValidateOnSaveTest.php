@@ -30,7 +30,7 @@ it('validates data assigned as an array', function () {
 });
 
 it('validates a block object before saving it', function () {
-    $block = newBlock(['data' => new HeroBlock(title: 'Prago', link: str_repeat('a', 256))]);
+    $block = newBlock(['data' => new HeroBlock(title: 'Welcome', link: str_repeat('a', 256))]);
 
     expect(validationErrorsOf(fn () => $block->save()))->toHaveKey('link')
         ->and(Block::query()->count())->toBe(0);
@@ -43,7 +43,7 @@ it('validates blocks without translations', function () {
 });
 
 it('validates each unsaved translation merged with the shared fields', function () {
-    $block = newBlock(['type' => 'hero', 'data' => ['title' => 'Prago']]);
+    $block = newBlock(['type' => 'hero', 'data' => ['title' => 'Welcome']]);
     $block->save();
     $block->putTranslation('en', ['title' => str_repeat('a', 256)]);
 
@@ -54,13 +54,13 @@ it('validates each unsaved translation merged with the shared fields', function 
 it('saves invalid data when validation on save is off', function () {
     config()->set('blocks.validate_on_save', false);
 
-    newBlock(['data' => new HeroBlock(title: 'Prago', link: str_repeat('a', 256))])->save();
+    newBlock(['data' => new HeroBlock(title: 'Welcome', link: str_repeat('a', 256))])->save();
 
     expect(Block::query()->count())->toBe(1);
 });
 
 it('does not load translations when neither data nor translations changed', function () {
-    newBlock(['type' => 'hero', 'data' => ['title' => 'Prago']])->save();
+    newBlock(['type' => 'hero', 'data' => ['title' => 'Welcome']])->save();
     $block = Block::query()->sole();
 
     DB::enableQueryLog();

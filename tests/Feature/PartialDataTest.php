@@ -16,14 +16,14 @@ function storeBlock(string $type, array $data, array $attributes = []): Block
 beforeEach(fn () => Blocks::register(CardBlock::class, MappedBlock::class));
 
 it('keeps the shared and translated fields that an assigned array does not give', function () {
-    $block = storeBlock('hero', ['title' => 'Prago', 'link' => '/vini', 'text_variant' => 'dark']);
+    $block = storeBlock('hero', ['title' => 'Welcome', 'link' => '/vini', 'text_variant' => 'dark']);
 
     $block->update(['data' => ['link' => '/contatti']]);
 
     expect($block->fresh()->data)
         ->link->toBe('/contatti')
         ->text_variant->toBe(TextVariant::Dark)
-        ->title->toBe('Prago');
+        ->title->toBe('Welcome');
 });
 
 it('keeps the missing fields of a block without translations', function () {
@@ -35,7 +35,7 @@ it('keeps the missing fields of a block without translations', function () {
 });
 
 it('clears a field given as null', function () {
-    $block = storeBlock('hero', ['title' => 'Prago', 'link' => '/vini']);
+    $block = storeBlock('hero', ['title' => 'Welcome', 'link' => '/vini']);
 
     $block->update(['data' => ['link' => null]]);
 
@@ -69,7 +69,7 @@ it('saves and reads required fields whose input name is not the stored one', fun
 });
 
 it('does not carry over the data of the previous type', function () {
-    $block = storeBlock('hero', ['title' => 'Prago', 'link' => '/vini']);
+    $block = storeBlock('hero', ['title' => 'Welcome', 'link' => '/vini']);
     $block->type = 'banner';
     $block->data = ['link' => '/contatti'];
     $block->save();

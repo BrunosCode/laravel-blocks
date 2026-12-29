@@ -6,7 +6,7 @@
 [![License](https://img.shields.io/badge/license-MIT-blue.svg?style=flat-square)](LICENSE.md)
 
 > [!WARNING]
-> Early development (`0.x`, not on Packagist yet). The API described here is the core prototype and may change before `1.0`.
+> Early development (`0.x`). The API may change before `1.0`.
 
 Page builders usually store blocks either as one wide table with a column for every possible field, or as untyped JSON validated only by the admin form. This package gives every block type its own class: the class defines the shape of the block, its validation rules and its casts, and the `data` column is read back as an instance of that class, picked from the `type` column.
 
@@ -506,7 +506,7 @@ return [
 
 | Package | What it does | Status |
 |---|---|---|
-| `brunoscode/laravel-blocks` (this one) | The core | Ready for the first release |
+| `brunoscode/laravel-blocks` (this one) | The core | Released, `0.x` |
 | `brunoscode/filament-blocks` | Filament forms generated from the block classes, and a builder field | In development |
 | `brunoscode/filament-live-preview` | A live preview window for any Filament form; does not depend on the other two | In development |
 
