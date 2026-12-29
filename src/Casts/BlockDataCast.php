@@ -7,6 +7,7 @@ use BrunosCode\Blocks\Exceptions\InvalidBlockData;
 use BrunosCode\Blocks\Models\Block;
 use BrunosCode\Blocks\Support\BlockRegistry;
 use BrunosCode\Blocks\Support\BlockRelations;
+use BrunosCode\Blocks\Support\InputNames;
 use BrunosCode\Blocks\Support\Locales;
 use BrunosCode\Blocks\TranslatableBlockData;
 use BrunosCode\Blocks\UnknownBlock;
@@ -14,7 +15,6 @@ use Illuminate\Contracts\Database\Eloquent\CastsAttributes;
 use Illuminate\Contracts\Database\Eloquent\ComparesCastableAttributes;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Log;
-use Spatie\LaravelData\Support\DataConfig;
 
 /**
  * Turns the `data` JSON column into the BlockData class registered for the
@@ -69,12 +69,12 @@ final class BlockDataCast implements CastsAttributes, ComparesCastableAttributes
         }
 
         if (! is_subclass_of($class, TranslatableBlockData::class)) {
-            return $this->withRelations($model, $class::from($this->upgrade($model, $class, $payload)));
+            return $this->withRelations($model, $class::from(InputNames::apply($class, $this->upgrade($model, $class, $payload))));
         }
 
         $translatable = $this->translatableModel($model, $class);
         $fields = $class::translatableFields();
-        $block = $class::from($this->translatedPayload($translatable, $class, $locale, $payload));
+        $block = $class::from(InputNames::apply($class, $this->translatedPayload($translatable, $class, $locale, $payload)));
 
         if ($rememberTranslation) {
             $translatable->rememberBlockTranslation($locale, $this->only($block->toArray(), $fields));
@@ -116,8 +116,8 @@ final class BlockDataCast implements CastsAttributes, ComparesCastableAttributes
             $class = $this->registry()->classFor($type) ?? throw InvalidBlockData::unknownType($type);
 
             $value = [
-                ...$this->withInputNames($class, $this->currentPayload($model, $class, $key, $attributes)),
-                ...$this->withInputNames($class, $value),
+                ...InputNames::apply($class, $this->currentPayload($model, $class, $key, $attributes)),
+                ...InputNames::apply($class, $value),
             ];
             $block = config('blocks.validate_on_save', true) ? $class::validateAndCreate($value) : $class::from($value);
 
@@ -146,31 +146,6 @@ final class BlockDataCast implements CastsAttributes, ComparesCastableAttributes
         }
 
         return $stored === null ? [] : $this->upgrade($model, $class, (array) $stored);
-    }
-
-    /**
-     * Gives mapped properties the name that laravel-data validates. It ignores
-     * a property given by its PHP name, or by the name it is stored with, when
-     * its input name is another.
-     *
-     * @param  class-string<BlockData>  $class
-     * @param  array<string, mixed>  $values
-     * @return array<string, mixed>
-     */
-    private function withInputNames(string $class, array $values): array
-    {
-        foreach (app(DataConfig::class)->getDataClass($class)->properties as $property) {
-            $inputName = $property->inputMappedName ?? $property->name;
-
-            foreach ([$property->name, $property->outputMappedName ?? $property->name] as $name) {
-                if ($name !== $inputName && array_key_exists($name, $values)) {
-                    $values = [$inputName => $values[$name], ...$values];
-                    unset($values[$name]);
-                }
-            }
-        }
-
-        return $values;
     }
 
     /**

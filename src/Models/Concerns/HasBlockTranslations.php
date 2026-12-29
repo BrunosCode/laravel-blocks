@@ -7,6 +7,7 @@ use BrunosCode\Blocks\Casts\BlockDataCast;
 use BrunosCode\Blocks\Exceptions\InvalidBlockData;
 use BrunosCode\Blocks\Models\BlockTranslation;
 use BrunosCode\Blocks\Support\BlockRegistry;
+use BrunosCode\Blocks\Support\InputNames;
 use BrunosCode\Blocks\Support\Locales;
 use BrunosCode\Blocks\TranslatableBlockData;
 use BrunosCode\Blocks\UnknownBlock;
@@ -272,7 +273,7 @@ trait HasBlockTranslations
 
         if (! is_subclass_of($class, TranslatableBlockData::class)) {
             if ($isDataDirty) {
-                $class::validate($shared);
+                $class::validate(InputNames::apply($class, $shared));
             }
 
             return;
@@ -285,7 +286,7 @@ trait HasBlockTranslations
         }
 
         foreach (array_unique($locales) as $locale) {
-            $class::validate([...$shared, ...$this->translatedBlockPayload($locale, $class::translatableFields())]);
+            $class::validate(InputNames::apply($class, [...$shared, ...$this->translatedBlockPayload($locale, $class::translatableFields())]));
         }
     }
 

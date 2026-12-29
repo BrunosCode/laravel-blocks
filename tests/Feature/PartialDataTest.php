@@ -3,6 +3,7 @@
 use BrunosCode\Blocks\Facades\Blocks;
 use BrunosCode\Blocks\Models\Block;
 use BrunosCode\Blocks\Tests\Fixtures\Blocks\CardBlock;
+use BrunosCode\Blocks\Tests\Fixtures\Blocks\MappedBlock;
 use BrunosCode\Blocks\Tests\Fixtures\Blocks\TextVariant;
 
 function storeBlock(string $type, array $data, array $attributes = []): Block
@@ -12,7 +13,7 @@ function storeBlock(string $type, array $data, array $attributes = []): Block
     return Block::query()->findOrFail($block->id);
 }
 
-beforeEach(fn () => Blocks::register(CardBlock::class));
+beforeEach(fn () => Blocks::register(CardBlock::class, MappedBlock::class));
 
 it('keeps the shared and translated fields that an assigned array does not give', function () {
     $block = storeBlock('hero', ['title' => 'Prago', 'link' => '/vini', 'text_variant' => 'dark']);
@@ -48,6 +49,24 @@ it('changes a mapped field given by either name', function (string $name) {
 
     expect($block->fresh()->data->buttonLabel)->toBe('Acquista');
 })->with(['buttonLabel', 'button_label']);
+
+it('saves and reads required fields whose input name is not the stored one', function () {
+    $block = storeBlock('mapped', [
+        'heading' => 'Vini',
+        'icon' => 'star',
+        'tone' => 'red',
+        'main' => ['href' => '/vini'],
+        'links' => [['href' => '/contatti']],
+    ]);
+
+    $block->update(['data' => ['icon' => 'heart']]);
+    $block->putTranslation('en', ['title' => 'Wines'])->save();
+
+    $stored = ['title' => 'Vini', 'iconName' => 'heart', 'colour' => 'red', 'main' => ['url' => '/vini'], 'links' => [['url' => '/contatti']]];
+
+    expect($block->fresh()->data->toArray())->toBe($stored)
+        ->and($block->fresh()->dataFor('en')->toArray())->toBe([...$stored, 'title' => 'Wines']);
+});
 
 it('does not carry over the data of the previous type', function () {
     $block = storeBlock('hero', ['title' => 'Prago', 'link' => '/vini']);
