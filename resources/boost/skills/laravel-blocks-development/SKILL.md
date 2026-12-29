@@ -60,7 +60,12 @@ $block->data = ['link' => '/contacts'];
 $block->save();
 ```
 
-- Do not use `saveQuietly()` or query updates on blocks: they skip the validation and lose the translations, which are written by model events.
+- Do not use `saveQuietly()`, `withoutEvents()`, seeders with `WithoutModelEvents` or query updates on blocks: they skip the validation and `sort_order`, and lose the translations, which are written by model events.
+- Mapped properties (`#[MapName]` and the like) can be assigned by any of their names. `putTranslation()` and `migrate()` use the stored one, the output name.
+- Deleting the owner leaves its blocks: delete them in its `deleting` event (`forceDeleting` when it uses soft deletes).
+- `replicate()` does not copy the translations: call `putTranslation()` on the copy for each of `$block->blockTranslations`, and leave `sort_order` out.
+- After a change of `type`, the stored translations of the old type stay: a field with the same name keeps its value.
+- Saving only a translation does not change `updated_at`: call `touch()` when a cache depends on it.
 - A `type` without a registered class reads as an `UnknownBlock` with the raw `payload`. Handle it when you render.
 - To add relations, media or soft deletes, extend `BrunosCode\Blocks\Models\Block` and set `blocks.model`.
 
@@ -80,6 +85,9 @@ $block->blockTranslationPayload('en');                          // what is store
 
 - Always query with `withTranslations($locale)` when you show many blocks, to avoid one query per block. Without a locale it loads them all.
 - A field missing or `null` in a locale falls back to `blocks.fallback_locale`. An empty string is a value and does not fall back.
+- Set `blocks.locales` in a multilingual project: when it is `null`, the allowed locales change with `app()->setLocale()`.
+- `$block->data` is kept after the first read: if the app locale changes later, use `setBlockLocale()` or `dataFor()`.
+- A value equal to the fallback one, assigned through `data`, is not stored in the locale. Use `putTranslation()` to store it, and give it `null` to remove a field.
 - `putTranslation()` accepts only `#[Translatable]` fields and the locales in `blocks.locales`.
 
 ## Related models
@@ -110,6 +118,7 @@ class ProductsBlock extends BlockData
 }
 ```
 
+- The key must be a property of the block class, not `#[Translatable]`. `#[FromRelation]` does not work in a nested `Data`.
 - For a single key, type the property as the nullable model: `public ?Category $category = null;`.
 - Load the models with `->withBlockRelations()` on the query, or `loadBlockRelations()` on a block or a collection. One query per relation, for all the blocks.
 - `BlockRelationNotLoaded` means that a query misses `withBlockRelations()`. Fix the query; do not turn off `blocks.relations.throw_when_not_loaded`.
@@ -117,7 +126,7 @@ class ProductsBlock extends BlockData
 
 ## Change the stored shape
 
-- **Add a field**: give it a default (or make it nullable), so the stored blocks stay valid. Nothing else is needed.
+- **Add a field**: give it a default (or make it nullable), so the stored blocks stay valid. Nothing else is needed. Without a default, reading the stored blocks throws `CannotCreateData`.
 - **Rename, move or split a field**: raise `version()` and convert the old payload in `migrate()`. Do not write SQL on the JSON.
 
 ```php
@@ -137,7 +146,7 @@ public static function migrate(array $payload, int $fromVersion): array
 }
 ```
 
-Old blocks are converted when read and rewritten at the next save. `php artisan blocks:upgrade` rewrites them all. `migrate()` receives the shared fields plus one locale, and some translated fields may be missing: check every key before moving it.
+Old blocks are converted when read and rewritten at the next save. `php artisan blocks:upgrade` rewrites them all, except those in the trash: keep the old steps of `migrate()`. `migrate()` receives the shared fields plus one locale, and some translated fields may be missing: check every key before moving it.
 
 ## Validation
 

@@ -71,7 +71,7 @@ php artisan migrate
 
 Or do all of it in one go with `php artisan blocks:install`.
 
-The migration creates a `blocks` table with a `blockable` morph, an indexed `type` string, a nullable `data` JSON column, `data_version` (the schema version the data was stored with), `sort_order` and timestamps.
+The migration creates a `blocks` table with a `blockable` morph, an indexed `type` string, a nullable `data` JSON column, `data_version` (the schema version the data was stored with), `sort_order` and timestamps. The morph uses integer keys: if the models that own blocks have UUIDs or ULIDs, change `morphs()` to `uuidMorphs()` or `ulidMorphs()` before you migrate.
 
 For a multilingual site, install the translations as well (see [Translations](#translations)):
 
@@ -198,8 +198,52 @@ Things to know:
 - Assigning a `BlockData` whose key does not match an already set `type` throws `InvalidBlockData`.
 - Assigning an array when `type` is empty or unknown throws `InvalidBlockData`. With mass assignment, put `type` before `data`.
 - The cast compares stored JSON by content, so a database that reformats JSON (MySQL reorders keys) does not mark blocks as dirty.
+- Properties renamed with `#[MapName]`, `#[MapInputName]` or `#[MapOutputName]` can be given by any of their names. The JSON holds the output name, which is also the one that `putTranslation()` and `migrate()` use.
+- Changing a value on the object works too: `$block->data->height = 60; $block->save();`.
+- `data` is `null` until something is assigned to it, also when the block already has translations.
 - A new block without a `sort_order` goes after the last block of the same owner; an explicit `sort_order`, 0 included, is kept.
 - `Block::query()->ofType('hero', 'table')` filters by type; `$block->blockable` returns the owner.
+
+### Model events
+
+Translations, validation, `sort_order` and schema versions rely on model events. `saveQuietly()`, `Block::withoutEvents()` and seeders with the `WithoutModelEvents` trait skip all of them: **the translated fields are lost**, and the data is stored without validation. Query updates (`Block::query()->update([...])`) skip them too.
+
+Saving only a translation does not change the `updated_at` of the block. If you cache pages by that date, call `$block->touch()` as well.
+
+### Deleting the owner
+
+Deleting a model does not delete its blocks: there is no foreign key on a morph. Do it in the owner if you need it:
+
+```php
+protected static function booted(): void
+{
+    static::deleting(fn (Page $page) => $page->blocks()->get()->each->delete());
+}
+```
+
+With soft deletes on the owner, use `forceDeleting` to keep the blocks of a page in the trash.
+
+### Copying a block
+
+`replicate()` does not copy the translations, which are in another table. Copy them too; without its `sort_order`, the copy goes last:
+
+```php
+$copy = $block->replicate(['sort_order']);
+
+foreach ($block->blockTranslations as $translation) {
+    $copy->putTranslation($translation->locale, $translation->data);
+}
+
+$copy->save();
+```
+
+If the block has an outdated [schema version](#schema-versions), save it before you copy it.
+
+### Changing the type
+
+Assign the new `type` first, then its `data`. The shared fields of the old type are dropped. The stored translations are not: fields with the same name keep their value, and the others stay in `block_translations`, unused.
+
+### Your own model
 
 To add relations or media, extend the model in your app and point `blocks.model` to it, so `HasBlocks` and the translations use it:
 
@@ -227,11 +271,15 @@ php artisan blocks:install-translations
 
 It publishes the `block_translations` migration (one row per block and locale, unique on `block_id` + `locale`, deleted with the block) and sets `translations.enabled` to `true` in `config/blocks.php`. Registering a `TranslatableBlockData` while translations are not enabled throws `InvalidBlockData`.
 
+**Set `blocks.locales`** in a multilingual project. When it is `null`, the locales are the app locale and the fallback one, and `app()->setLocale()` changes the first: on a request in Italian, `putTranslation('en', …)` could be refused.
+
 **Per block type.** Only classes that extend `TranslatableBlockData` use the table. Their `#[Translatable]` properties are stored in `block_translations` for each locale; every other property stays in `blocks.data`, once for all locales. Properties keep plain types (`string`, `?string`), so laravel-data validates them as usual, one locale at a time. A nested `Data` or a collection marked `#[Translatable]` is translated as a whole.
 
 ### Reading
 
-`$block->data` is built in the block locale: the app locale, unless you call `setBlockLocale()`. Each translated field falls back to the fallback locale when it is missing in the requested one.
+`$block->data` is built in the block locale: the app locale, unless you call `setBlockLocale()`. Each translated field falls back to the fallback locale when it is missing in the requested one. An empty string is a value and does not fall back.
+
+The object is kept after the first read: if the app locale changes later, for example while sending emails in many languages, call `setBlockLocale()` or use `dataFor()`.
 
 ```php
 // Loads only the 'en' and fallback translations: 2 queries for any number of blocks.
@@ -261,7 +309,9 @@ $block->data = HeroBlock::from([...$block->data->toArray(), 'subtitle' => 'Valpo
 $block->save();
 ```
 
-Reading a block in a locale and saving it does not copy fallback values into that locale. `putTranslation()` refuses fields that are not `#[Translatable]` and locales outside `blocks.locales`.
+Reading a block in a locale and saving it does not copy fallback values into that locale. For the same reason, assigning to `data` a value equal to the fallback one stores nothing, and the field follows the fallback when that changes: use `putTranslation()` to store it anyway.
+
+Give `null` to `putTranslation()` to remove a field from a locale. It refuses fields that are not `#[Translatable]` and locales outside `blocks.locales`.
 
 The method names (`blockTranslations()`, `setBlockLocale()`, `putTranslation()`, `dataFor()`) do not clash with spatie/laravel-translatable, so an app model can extend `Block` while it still uses `HasTranslations` during a migration.
 
@@ -301,7 +351,7 @@ class WineSelectionBlock extends BlockData
 }
 ```
 
-Type the property as the model (nullable) for a single key, or as a `Collection` for a list of keys. Declare it as a plain property, outside the constructor. Keys with no matching model, and models filtered out by `eagerLoad()`, are skipped.
+Type the property as the model (nullable) for a single key, or as a `Collection` for a list of keys. Declare it as a plain property, outside the constructor. The key must be a property of the block that is not `#[Translatable]`, and `#[FromRelation]` works only on the block class, not in a nested `Data`. Keys with no matching model, and models filtered out by `eagerLoad()`, are skipped.
 
 Load the relations when you query the blocks, or later on blocks you already have:
 
@@ -323,9 +373,11 @@ php artisan blocks:check-relations                    # every block type with re
 php artisan blocks:check-relations --type=wine_list   # only some types
 ```
 
-The command lists each block with its owner, the property and the missing keys, and exits with an error when it finds any, so it can run in a scheduled task or in CI. Models hidden by a global scope (e.g. soft deleted) count as missing; the constraints in `eagerLoad()` do not.
+Blocks in the trash are not checked. The command lists each block with its owner, the property and the missing keys, and exits with an error when it finds any, so it can run in a scheduled task or in CI. Models hidden by a global scope (e.g. soft deleted) count as missing; the constraints in `eagerLoad()` do not.
 
 ## Schema versions
+
+**Adding a field** needs no version when the field is nullable or has a default. Without either, the blocks already stored cannot be built, and reading their `data` throws `CannotCreateData`.
 
 When a block's fields change shape (a field is renamed, moved or split), raise `version()` and turn the old shapes into the new one in `migrate()`. No database migration is needed:
 
@@ -370,7 +422,7 @@ php artisan blocks:upgrade                 # every outdated block
 php artisan blocks:upgrade --type=quote    # only some types
 ```
 
-Blocks that fail validation after the migration are listed, left unchanged, and make the command exit with an error.
+Blocks that fail validation after the migration are listed, left unchanged, and make the command exit with an error. Blocks in the trash are skipped, and are migrated when read after a restore: keep the old steps of `migrate()` as long as there can be any.
 
 `migrate()` receives the stored payload. For a translatable block that is the shared fields plus the fields of one locale, and some translated fields may be missing (they fall back to another locale), so check keys before moving them. Handle every older version in the same method (`if ($fromVersion < 2) …`, `if ($fromVersion < 3) …`).
 
@@ -452,15 +504,11 @@ return [
 
 ## Roadmap
 
-The core is the first of three packages:
-
-| Package | Status |
-|---|---|
-| `brunoscode/laravel-blocks` (this one) | In progress: cast, registry, per-locale translations, validation on save, `HasBlocks`, class discovery, related models and schema versions done |
-| `brunoscode/filament-blocks` | Planned: Filament forms generated from block classes |
-| `brunoscode/laravel-block-builder` | Planned: live preview and visual builder for Blade, Livewire and Inertia |
-
-Next: the first tagged release of the core, then `brunoscode/filament-blocks`.
+| Package | What it does | Status |
+|---|---|---|
+| `brunoscode/laravel-blocks` (this one) | The core | Ready for the first release |
+| `brunoscode/filament-blocks` | Filament forms generated from the block classes, and a builder field | In development |
+| `brunoscode/filament-live-preview` | A live preview window for any Filament form; does not depend on the other two | In development |
 
 ## AI skills
 
