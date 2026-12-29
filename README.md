@@ -2,8 +2,12 @@
 
 > Typed, validated content blocks for Laravel: one [laravel-data](https://spatie.be/docs/laravel-data) class per block type, stored as flat JSON.
 
+[![Latest Version on Packagist](https://img.shields.io/packagist/v/brunoscode/laravel-blocks.svg?style=flat-square)](https://packagist.org/packages/brunoscode/laravel-blocks)
 [![GitHub Tests Action Status](https://img.shields.io/github/actions/workflow/status/BrunosCode/laravel-blocks/run-tests.yml?branch=main&label=tests&style=flat-square)](https://github.com/BrunosCode/laravel-blocks/actions?query=workflow%3Arun-tests+branch%3Amain)
-[![License](https://img.shields.io/badge/license-MIT-blue.svg?style=flat-square)](LICENSE.md)
+[![GitHub Code Style Action Status](https://img.shields.io/github/actions/workflow/status/BrunosCode/laravel-blocks/fix-php-code-style-issues.yml?branch=main&label=code%20style&style=flat-square)](https://github.com/BrunosCode/laravel-blocks/actions?query=workflow%3A"Fix+PHP+code+style+issues"+branch%3Amain)
+[![PHPStan](https://img.shields.io/github/actions/workflow/status/BrunosCode/laravel-blocks/phpstan.yml?branch=main&label=phpstan&style=flat-square)](https://github.com/BrunosCode/laravel-blocks/actions?query=workflow%3APHPStan+branch%3Amain)
+[![Total Downloads](https://img.shields.io/packagist/dt/brunoscode/laravel-blocks.svg?style=flat-square)](https://packagist.org/packages/brunoscode/laravel-blocks)
+[![License](https://img.shields.io/packagist/l/brunoscode/laravel-blocks.svg?style=flat-square)](LICENSE.md)
 
 > [!WARNING]
 > Early development (`0.x`). The API may change before `1.0`.
@@ -34,18 +38,22 @@ The core depends only on Laravel and laravel-data. It does not know about Filame
 
 - [Requirements](#requirements)
 - [Installation](#installation)
-- [Defining a block](#defining-a-block)
-- [Storing and reading blocks](#storing-and-reading-blocks)
+- [Quick Start](#quick-start)
+- [Defining a Block](#defining-a-block)
+- [Storing and Reading Blocks](#storing-and-reading-blocks)
 - [Translations](#translations)
-- [Related models](#related-models)
-- [Schema versions](#schema-versions)
+- [Related Models](#related-models)
+- [Schema Versions](#schema-versions)
 - [Validation](#validation)
-- [Registry and facade](#registry-and-facade)
-- [Unknown block types](#unknown-block-types)
+- [Registry and Facade](#registry-and-facade)
+- [Unknown Block Types](#unknown-block-types)
 - [Configuration](#configuration)
 - [Roadmap](#roadmap)
-- [AI skills](#ai-skills)
+- [Laravel Boost](#laravel-boost)
 - [Testing](#testing)
+- [Changelog](#changelog)
+- [Credits](#credits)
+- [Contributing](#contributing)
 - [License](#license)
 
 ## Requirements
@@ -79,7 +87,41 @@ For a multilingual site, install the translations as well (see [Translations](#t
 php artisan blocks:install-translations
 ```
 
-## Defining a block
+## Quick Start
+
+Define a block, in `app/Blocks`:
+
+```php
+namespace App\Blocks;
+
+use BrunosCode\Blocks\Attributes\Block;
+use BrunosCode\Blocks\BlockData;
+use Spatie\LaravelData\Attributes\Validation\Max;
+
+#[Block('quote', label: 'Quote')]
+class QuoteBlock extends BlockData
+{
+    public function __construct(
+        #[Max(500)]
+        public string $text,
+        public ?string $author = null,
+    ) {}
+}
+```
+
+Add the `HasBlocks` trait to the model that owns the blocks, then store and read them:
+
+```php
+$page->blocks()->create([
+    'type' => 'quote',
+    'data' => ['text' => 'Less, but better.', 'author' => 'Dieter Rams'],
+]);
+
+$page->blocks->first()->data;       // QuoteBlock instance
+$page->blocks->first()->data->text; // 'Less, but better.'
+```
+
+## Defining a Block
 
 A block is a laravel-data class that extends `BlockData` and carries the `#[Block]` attribute. The attribute key is the value stored in the `type` column.
 
@@ -151,7 +193,7 @@ php artisan blocks:cache   # writes bootstrap/cache/blocks.php
 php artisan blocks:clear
 ```
 
-## Storing and reading blocks
+## Storing and Reading Blocks
 
 Models that own blocks use the `HasBlocks` trait, which adds a `blocks()` relation ordered by `sort_order`:
 
@@ -204,13 +246,13 @@ Things to know:
 - A new block without a `sort_order` goes after the last block of the same owner; an explicit `sort_order`, 0 included, is kept.
 - `Block::query()->ofType('hero', 'table')` filters by type; `$block->blockable` returns the owner.
 
-### Model events
+### Model Events
 
 Translations, validation, `sort_order` and schema versions rely on model events. `saveQuietly()`, `Block::withoutEvents()` and seeders with the `WithoutModelEvents` trait skip all of them: **the translated fields are lost**, and the data is stored without validation. Query updates (`Block::query()->update([...])`) skip them too.
 
 Saving only a translation does not change the `updated_at` of the block. If you cache pages by that date, call `$block->touch()` as well.
 
-### Deleting the owner
+### Deleting the Owner
 
 Deleting a model does not delete its blocks: there is no foreign key on a morph. Do it in the owner if you need it:
 
@@ -223,7 +265,7 @@ protected static function booted(): void
 
 With soft deletes on the owner, use `forceDeleting` to keep the blocks of a page in the trash.
 
-### Copying a block
+### Copying a Block
 
 `replicate()` does not copy the translations, which are in another table. Copy them too; without its `sort_order`, the copy goes last:
 
@@ -239,11 +281,11 @@ $copy->save();
 
 If the block has an outdated [schema version](#schema-versions), save it before you copy it.
 
-### Changing the type
+### Changing the Type
 
 Assign the new `type` first, then its `data`. The shared fields of the old type are dropped. The stored translations are not: fields with the same name keep their value, and the others stay in `block_translations`, unused.
 
-### Your own model
+### Your Own Model
 
 To add relations or media, extend the model in your app and point `blocks.model` to it, so `HasBlocks` and the translations use it:
 
@@ -315,7 +357,7 @@ Give `null` to `putTranslation()` to remove a field from a locale. It refuses fi
 
 The method names (`blockTranslations()`, `setBlockLocale()`, `putTranslation()`, `dataFor()`) do not clash with spatie/laravel-translatable, so an app model can extend `Block` while it still uses `HasTranslations` during a migration.
 
-## Related models
+## Related Models
 
 A block stores the keys of the models it shows (a category, a list of products) and declares the models with `#[FromRelation]`. The models are loaded for all the blocks at once, with one query per relation:
 
@@ -375,7 +417,7 @@ php artisan blocks:check-relations --type=wine_list   # only some types
 
 Blocks in the trash are not checked. The command lists each block with its owner, the property and the missing keys, and exits with an error when it finds any, so it can run in a scheduled task or in CI. Models hidden by a global scope (e.g. soft deleted) count as missing; the constraints in `eagerLoad()` do not.
 
-## Schema versions
+## Schema Versions
 
 **Adding a field** needs no version when the field is nullable or has a default. Without either, the blocks already stored cannot be built, and reading their `data` throws `CannotCreateData`.
 
@@ -442,7 +484,7 @@ $block->save(); // ValidationException: title must not be greater than 255 chara
 
 You can still validate input yourself, for example in a form request: `HeroBlock::validateAndCreate($request->input('data'))`.
 
-## Registry and facade
+## Registry and Facade
 
 The `Blocks` facade wraps the registry built from `blocks.blocks` and the discovered classes:
 
@@ -458,7 +500,7 @@ Blocks::metadataFor(HeroBlock::class);   // the #[Block] attribute instance
 
 Registering a class that does not extend `BlockData`, has no `#[Block]` attribute, or reuses a key throws `InvalidBlockData`.
 
-## Unknown block types
+## Unknown Block Types
 
 If a record has a `type` with no registered class (an old record, a removed class), `data` returns an `UnknownBlock` that keeps the raw payload, and a warning is logged. Pages keep rendering, nothing is lost, and saving the model writes the payload back unchanged.
 
@@ -510,7 +552,7 @@ return [
 | `brunoscode/filament-blocks` | Filament forms generated from the block classes, and a builder field | Released, `0.x` |
 | `brunoscode/filament-live-preview` | A live preview window for any Filament form; does not depend on the other two | Released, `0.x` |
 
-## AI skills
+## Laravel Boost
 
 The package ships a [Laravel Boost](https://github.com/laravel/boost) skill, `laravel-blocks-development`. Run `php artisan boost:install` in your app and select this package to add it.
 
@@ -524,6 +566,19 @@ composer format   # Pint
 
 CI runs the suite on PHP 8.3 / 8.4 / 8.5 × Laravel 12 / 13 × lowest and stable dependencies.
 
+## Changelog
+
+Please see [CHANGELOG.md](CHANGELOG.md) for what has changed recently.
+
+## Credits
+
+- [BrunosCode](https://github.com/BrunosCode)
+- [All Contributors](https://github.com/BrunosCode/laravel-blocks/graphs/contributors)
+
+## Contributing
+
+Contributions are welcome! Please submit a pull request or open an issue to discuss what you would like to change.
+
 ## License
 
-The MIT License (MIT). See [LICENSE.md](LICENSE.md) for more information.
+The MIT License (MIT). Please see [License File](LICENSE.md) for more information.

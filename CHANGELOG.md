@@ -2,9 +2,7 @@
 
 All notable changes to `laravel-blocks` will be documented in this file.
 
-## v0.1.0 - 2026-12-29
-
-First release.
+## v0.1.0 — First release - 2026-12-29
 
 - One laravel-data class per block type, stored as flat JSON and read back as an instance of that class.
 - `HasBlocks`: sortable blocks on any model.

@@ -1,6 +1,6 @@
 {
     "name": "brunoscode/laravel-blocks",
-    "description": "Typed, validated content blocks for Laravel: one laravel-data class per block type, stored as structured JSON.",
+    "description": "Typed, validated content blocks for Laravel: one laravel-data class per block type, stored as flat JSON.",
     "keywords": [
         "BrunosCode",
         "laravel",
